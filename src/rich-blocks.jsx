@@ -3,10 +3,12 @@ import { createPortal } from 'react-dom';
 import { Extension, Node, InputRule, PasteRule, NodeViewWrapper, NodeViewContent, ReactNodeViewRenderer } from '@tiptap/react';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { TableMap } from '@tiptap/pm/tables';
-import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table';
+import { Table, TableRow } from '@tiptap/extension-table';
+import { BorgTableCell, BorgTableHeader } from './table-cells.mjs';
+import { TableShadingControls, TableShadingPicker } from './table-shading.jsx';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
-import { X, Pencil, Copy, Check, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Trash2 } from 'lucide-react';
+import { X, Pencil, Copy, Check, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Trash2, PaintBucket } from 'lucide-react';
 import { inlineMathMatches, inlineMathAtEnd } from '../lib/inline-math.mjs';
 
 export const ReferenceContext = createContext({});
@@ -135,7 +137,7 @@ const tableActions = [
   ['addRowBefore', 'Add row above', ArrowUp], ['addRowAfter', 'Add row below', ArrowDown], ['deleteRow', 'Delete row', Trash2],
   ['addColumnBefore', 'Add column left', ArrowLeft], ['addColumnAfter', 'Add column right', ArrowRight], ['deleteColumn', 'Delete column', Trash2],
 ];
-const extraTableActions = [['toggleHeaderRow','Toggle header row'],['mergeCells','Merge selected cells'],['splitCell','Split cell'],['deleteTable','Delete table']];
+const extraTableActions = [['mergeCells','Merge selected cells'],['splitCell','Split cell'],['deleteTable','Delete table']];
 function canTableAction(editor, name) {
   const table = selectedTable(editor);
   if (!table) return false;
@@ -146,7 +148,7 @@ function canTableAction(editor, name) {
 }
 function TableView({ node, editor, getPos }) {
   const refs = useContext(ReferenceContext), number = refs[node.attrs.referenceId]?.number;
-  const table = useTableSelection(editor), [editing, setEditing] = useState(false), [menu, setMenu] = useState(null);
+  const table = useTableSelection(editor), [editing, setEditing] = useState(false), [menu, setMenu] = useState(null), [shading, setShading] = useState(null);
   const active = table?.pos === getPos();
   function options() {
     const position = getPos();
@@ -173,13 +175,15 @@ function TableView({ node, editor, getPos }) {
     {active && <div className="table-inline-tools" contentEditable={false} role="toolbar" aria-label={'Table ' + (number || '') + ' row and column controls'}>
       <span className="table-tool-group"><span>Rows</span>{tableActions.slice(0,3).map(([name,label,Icon]) => <button type="button" key={name} title={label} aria-label={label} disabled={!canTableAction(editor,name)} onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus()[name]().run()}><Icon size={15}/>{name === 'addRowBefore' ? 'Above' : name === 'addRowAfter' ? 'Below' : 'Delete'}</button>)}</span>
       <span className="table-tool-group"><span>Columns</span>{tableActions.slice(3).map(([name,label,Icon]) => <button type="button" key={name} title={label} aria-label={label} disabled={!canTableAction(editor,name)} onMouseDown={e => e.preventDefault()} onClick={() => editor.chain().focus()[name]().run()}><Icon size={15}/>{name === 'addColumnBefore' ? 'Left' : name === 'addColumnAfter' ? 'Right' : 'Delete'}</button>)}</span>
+      <button type="button" aria-label="Cell shading" title="Shade selected cells, rows or columns" onMouseDown={e=>e.preventDefault()} onClick={e=>{const box=e.currentTarget.getBoundingClientRect();setShading({x:box.left,y:box.bottom+6});}}><PaintBucket size={15}/>Shading</button>
     </div>}
     <div contentEditable={false} className="table-caption-row"><div className="block-caption">Table {number || '…'}{node.attrs.caption ? ': ' + node.attrs.caption : ''}</div><button type="button" className="table-edit-button" aria-label={'Edit table ' + (number || '') + ' caption and options'} onMouseDown={e => e.preventDefault()} onClick={options}><Pencil size={14}/>Edit table</button></div>
     {editing && <TableDialog editor={editor} close={() => setEditing(false)}/>}
-    {menu && <TableContextMenu editor={editor} position={menu} close={() => setMenu(null)} options={options}/>}
+    {shading && <TableShadingPicker editor={editor} position={shading} close={()=>setShading(null)}/>}
+    {menu && <TableContextMenu editor={editor} position={menu} close={() => setMenu(null)} options={options} shade={setShading}/>}
   </NodeViewWrapper>;
 }
-function TableContextMenu({ editor, position, close, options }) {
+function TableContextMenu({ editor, position, close, options, shade }) {
   const root = useRef();
   useTableSelection(editor);
   useLayoutEffect(() => {
@@ -205,6 +209,7 @@ function TableContextMenu({ editor, position, close, options }) {
   }
   return createPortal(<div ref={root} className="table-context-menu" role="menu" aria-label="Table actions" style={{left:position.x,top:position.y}} onKeyDown={key} onContextMenu={e => e.preventDefault()}>
     <button type="button" role="menuitem" onClick={() => { close(); options(); }}><Pencil size={15}/>Edit caption and table…</button>
+    <button type="button" role="menuitem" onClick={()=>{close();shade(position);}}><PaintBucket size={15}/>Cell shading…</button>
     {[tableActions.slice(0,3),tableActions.slice(3),extraTableActions].map((group,index) => <div role="group" key={index}>{group.map(([name,label,Icon]) => <button type="button" role="menuitem" key={name} disabled={!canTableAction(editor,name)} onClick={() => { editor.chain().focus()[name]().run(); close(); }}>{Icon && <Icon size={15}/>}<span>{label}</span></button>)}</div>)}
   </div>,document.body);
 }
@@ -212,7 +217,7 @@ export const BorgTable = Table.extend({
   addAttributes() { return { ...this.parent?.(), caption: { default: '', parseHTML: el => el.getAttribute('data-caption') || '', renderHTML: attrs => ({ 'data-caption': attrs.caption }) } }; },
   addNodeView() { return ReactNodeViewRenderer(TableView, {contentDOMElementTag:'tbody'}); },
 }).configure({ resizable: false, allowTableNodeSelection: true });
-export const tableExtensions = [BorgTable, TableRow, TableCell, TableHeader];
+export const tableExtensions = [BorgTable, TableRow, BorgTableCell, BorgTableHeader];
 
 export function TableDialog({ editor, close }) {
   const [rows, setRows] = useState(3), [cols, setCols] = useState(3), [caption, setCaption] = useState(editor.getAttributes('table').caption || ''), [header, setHeader] = useState(true);
@@ -243,7 +248,7 @@ export function TableDialog({ editor, close }) {
   function key(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }
     if (e.key === 'Tab') {
-      const items = [...form.current.querySelectorAll('button,input')].filter(el => !el.disabled);
+      const items = [...form.current.querySelectorAll('button,input,select')].filter(el => !el.disabled);
       if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1)?.focus(); }
       else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0]?.focus(); }
     }
@@ -252,7 +257,7 @@ export function TableDialog({ editor, close }) {
     <button type="button" className="modal-close" aria-label="Close table options" onClick={finish}><X/></button><h2 id="table-title">{existing ? 'Edit table' : 'Insert a table'}</h2>
     {!existing && <><div className="table-size"><label>Rows<input autoFocus type="number" min="1" max="50" required value={rows} onChange={e => setRows(e.target.value)}/></label><label>Columns<input type="number" min="1" max="20" required value={cols} onChange={e => setCols(e.target.value)}/></label></div><label className="check-label"><input type="checkbox" checked={header} onChange={e => setHeader(e.target.checked)}/>Header row</label></>}
     <label>Caption (optional)<input value={caption} maxLength={2000} onChange={e => changeCaption(e.target.value)}/></label>
-    {existing && <><p className="table-dimensions" role="status">{dimensions?.height} rows · {dimensions?.width} columns</p><div className="table-actions">{[...tableActions,...extraTableActions].map(([name,label,Icon]) => <button type="button" key={name} disabled={!canTableAction(editor,name)} onClick={() => command(name)}>{Icon && <Icon size={15}/>} {label}</button>)}</div><p className="small muted">Row and column changes use the selected cell(s). Changes save automatically; use Undo in the editor to reverse them.</p></>}
+    {existing && <><TableShadingControls editor={editor}/><p className="table-dimensions" role="status">{dimensions?.height} rows · {dimensions?.width} columns</p><div className="table-actions">{[...tableActions,...extraTableActions].map(([name,label,Icon]) => <button type="button" key={name} disabled={!canTableAction(editor,name)} onClick={() => command(name)}>{Icon && <Icon size={15}/>} {label}</button>)}</div><p className="small muted">Row and column changes use the selected cell(s). Changes save automatically; use Undo in the editor to reverse them.</p></>}
     <p className="small muted">Tab moves between cells and adds a row at the end. Select cells by dragging to merge them.</p><div className="dialog-actions">{!existing && <button type="button" onClick={finish}>Cancel</button>}<button className="primary">{existing ? 'Done' : 'Insert table'}</button></div>
   </form></div>, document.body);
 }

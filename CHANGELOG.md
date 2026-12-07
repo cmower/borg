@@ -4,6 +4,13 @@ Versions use **major.minor.patch**. New compatible features increment the minor
 version; fixes increment the patch version. Breaking changes will be called out
 explicitly in release notes. Development releases currently use major version 0.
 
+## 0.5.0
+
+- Replace the table header-row toggle with cell shading: preset/custom colours
+  and No shading for selected cells, rows, columns, or a whole table.
+- Preserve table structure and selections, including merged cells. Shading saves
+  with documents, survives ZIP transfers, supports Undo, and appears in PDFs.
+
 ## 0.4.1
 
 - Show row and column controls beside the selected table, with a direct Edit table

@@ -4,6 +4,7 @@ import { Printer, X } from 'lucide-react';
 import { referenceMap } from '../lib/references.mjs';
 import { linkedTarget } from '../lib/links.mjs';
 import { MathPreview } from './rich-blocks';
+import { cellColour } from '../lib/cell-colour.mjs';
 import {repeatLabel} from '../lib/recurrence.mjs';
 
 function RichBody({ node, refs, documentId }) {
@@ -26,7 +27,7 @@ function RichBody({ node, refs, documentId }) {
   if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div></figure>;
   if(node.type==='table')return <figure id={'reference-'+attrs.referenceId} className="print-table"><table><tbody>{children}</tbody></table><figcaption>Table {refs[attrs.referenceId]?.number}{attrs.caption?': '+attrs.caption:''}</figcaption></figure>;
   if(node.type==='tableRow')return <tr>{children}</tr>;
-  if(['tableCell','tableHeader'].includes(node.type))return React.createElement(node.type==='tableHeader'?'th':'td',{colSpan:attrs.colspan||1,rowSpan:attrs.rowspan||1},children);
+  if(['tableCell','tableHeader'].includes(node.type))return React.createElement(node.type==='tableHeader'?'th':'td',{colSpan:attrs.colspan||1,rowSpan:attrs.rowspan||1,style:{backgroundColor:cellColour(attrs.backgroundColor)||undefined}},children);
   if(node.type==='codeBlock')return <pre className="print-code" style={{breakInside:'avoid'}}>{attrs.language&&<span className="print-code-language">{attrs.language}</span>}<code>{children}</code></pre>;
   if(node.type==='heading')return React.createElement('h'+Math.max(2,Math.min(6,attrs.level||2)),{style:aligned},children);
   if(node.type==='hardBreak')return <br/>;
