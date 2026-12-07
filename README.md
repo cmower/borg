@@ -38,6 +38,16 @@ folder, stops the installed server, and updates the app. Windows also remembers
 your shortcut choice. Selecting another document folder changes which library
 opens; it does not move the old library. Use Borg's ZIP export/import to move it.
 
+Close old Borg browser tabs before running the installer, then open Borg again
+after setup. Assimilate shows the installed and incoming versions, supports
+reinstalling the same version, and rejects downgrades. Check the version in
+**Help** to confirm the update. Repeat installation on each laptop; updating an
+app does not synchronize notes. The executable stays named `Assimilate.exe`;
+its installer metadata and the app identify the version. See
+[CHANGELOG.md](CHANGELOG.md) for **major.minor.patch** release notes.
+The original 0.1.0 installer predates the downgrade check; always use the latest
+installer rather than rerunning that old download.
+
 **Uninstall:** Windows Settings → Apps → Borg → Uninstall removes the app and
 shortcuts while preserving your documents and preferences. On macOS/Linux,
 stop Borg, then remove its application folder and shortcuts. On macOS, stop it
@@ -161,7 +171,37 @@ Tag and priority summaries show counts and percentages for the selected tasks. T
 
 Borg records a local calendar completion date whenever a task changes to DONE, including batch completion. **Completed on** can be edited in task properties or from Review. Reopening clears the date; completing again records the latest completion. Existing/imported DONE tasks without a date remain **Date unknown**, rather than being counted as completed today. Review offers a list where you can assign their dates. Org imports preserve valid CLOSED dates and retain the original CLOSED line.
 
-Reports count tasks currently marked DONE in active documents, once per task, using their latest completion date. They are not an immutable activity log: reopening tasks or moving/deleting their documents removes them from reports. Export a PDF to retain a snapshot. The optional completedOn field is stored in the existing compact document format.
+One-off tasks count while marked DONE, using their latest completion date.
+Repeating tasks count once per logged occurrence, including after reopening or
+turning repetition off. Review labels these rows **Repeating**, offers a task-type
+filter, and includes the label in exported PDFs. Their tags, priorities and titles
+come from the completion snapshot. Correct an occurrence's date with its edit
+button without changing the next due date. Trashed/deleted documents and sections
+are excluded. Export a PDF for a durable report snapshot.
+
+### Repeating tasks
+
+Open task properties in a document or Agenda and set **Repeat → Repeating task**.
+Choose every 1–999 days, weeks, months or years, with one of these behaviors:
+
+- **Keep schedule; skip missed dates:** advance to the first occurrence after the
+  completion date, keeping the original calendar pattern. Completing early still
+  advances past the current occurrence.
+- **Count from completion date:** start the next interval from the day you finish.
+- **Advance one occurrence:** move forward one interval, even if it remains overdue.
+
+Marking done (including Agenda batch completion) records the date, recording time,
+current title/tags/priority and occurrence dates, then reopens the task as TODO.
+Both deadline and scheduled dates advance if present; an undated task receives a
+scheduled date. Fixed monthly/yearly patterns preserve their original day: January
+31 moves to February's last day, then March 31; leap-day tasks return to February
+29 in leap years. Changing a date or rule resets that calendar anchor.
+
+Expand **History** below a task heading or in its Agenda dialog to see completions.
+Multiple occurrences may be completed on the same day and count separately.
+Turning Repeat off preserves the log. Each task supports up to 10,000 logged
+occurrences; no old entries are silently discarded. Histories remain in `.borg`
+files and library ZIPs. Older DONE tasks do not receive invented history.
 
 ## Code blocks
 
@@ -201,7 +241,12 @@ The importer converts:
 The completion report calls out limitations:
 
 - Property drawers, clock/log entries, and unsupported directives remain visible as text.
-- Time-of-day and recurrence syntax are preserved in the text but **do not create timed or repeating tasks**.
+- Org `+`, `++` and `.+` repeaters in days, weeks, months and years become repeating
+  tasks with matching advancement behavior. Hourly, range/habit, and conflicting
+  repeat schedules remain as text with a warning. Borg applies a task's repeat
+  rule to both its deadline and scheduled date.
+- Time-of-day is preserved as text and **does not create timed reminders**. Org
+  logbook text is retained but is not converted into Borg completion-history entries.
 - Custom task states map to TODO or DONE; NEXT and WAITING are retained. Unsupported priorities map to B.
 - File/ID links remain text. Remote images are not fetched. Missing or ambiguous image references are shown as placeholders and reported. Choose the associated files to import images.
 - This is a practical Org subset, not a complete Org parser. Nested emphasis, inline LaTeX and arbitrary LaTeX environments, Babel execution, dynamic blocks, attachments resolved through Org ID databases, and advanced agenda semantics are not implemented.

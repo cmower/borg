@@ -4,6 +4,7 @@ import { Printer, X } from 'lucide-react';
 import { referenceMap } from '../lib/references.mjs';
 import { linkedTarget } from '../lib/links.mjs';
 import { MathPreview } from './rich-blocks';
+import {repeatLabel} from '../lib/recurrence.mjs';
 
 function RichBody({ node, refs, documentId }) {
   const attrs=node.attrs||{}, children=(node.content||[]).map((child,i)=><RichBody key={i} node={child} refs={refs} documentId={documentId}/>), aligned={textAlign:['left','right','center'].includes(attrs.textAlign)?attrs.textAlign:undefined};
@@ -46,7 +47,7 @@ export function DocumentExport({ loaded, close }) {
   },[]);
   const sections=(items,depth=0)=>items.map(section=><section key={section.id} className="print-section" id={'section-print-'+section.id}>
     {React.createElement('h'+Math.min(6,depth+2),null,<>{section.status&&<span className={'status-badge status-'+section.status}>{section.status}</span>}{section.priority&&<span className={'priority priority-'+section.priority}>{section.priority}</span>}{section.title}</>)}
-    {(section.deadline||section.scheduled||section.tags.length>0)&&<p className="print-task-details">{[section.deadline&&'Deadline: '+section.deadline,section.scheduled&&'Scheduled: '+section.scheduled,section.tags.map(t=>'#'+t).join(' ')].filter(Boolean).join(' · ')}</p>}
+    {(section.repeat||section.deadline||section.scheduled||section.tags.length>0)&&<p className="print-task-details">{[section.repeat&&'Repeating: '+repeatLabel(section.repeat),section.deadline&&'Deadline: '+section.deadline,section.scheduled&&'Scheduled: '+section.scheduled,section.tags.map(t=>'#'+t).join(' ')].filter(Boolean).join(' · ')}</p>}
     <RichBody node={section.body} refs={refs} documentId={loaded.id}/>{sections(section.children,depth+1)}
   </section>);
   return createPortal(<div className="document-export" role="dialog" aria-modal="true" aria-label="Document PDF preview">

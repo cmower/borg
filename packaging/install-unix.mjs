@@ -19,6 +19,14 @@ const runtime=path.join(executable(payload),'runtime','node');
 const launcher=path.join(executable(payload),'launcher.mjs');
 try {
   console.log('\nWelcome aborg!\nBorg runs locally in your browser. Your notes stay separate from the app.\n');
+  const incoming=JSON.parse(await fs.readFile(path.join(executable(payload),'borg-package.json'),'utf8'));
+  const installedPackage=await fs.readFile(path.join(executable(installRoot),'borg-package.json'),'utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+  if(installedPackage) {
+    const compare=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;};
+    if(!/^\d+\.\d+\.\d+$/.test(installedPackage.version)||!/^\d+\.\d+\.\d+$/.test(incoming.version))throw new Error('Could not read the installed app version.');
+    if(compare(installedPackage.version,incoming.version)>0)throw new Error(`Borg ${installedPackage.version} is newer than this installer (${incoming.version}). Download the latest version.`);
+    console.log(`${installedPackage.version===incoming.version?'Reinstall':'Update'} Borg ${installedPackage.version} → ${incoming.version}\nYour document folder will be preserved.\n`);
+  } else console.log(`Install Borg ${incoming.version}\n`);
   const existing=JSON.parse(execFileSync(runtime,[launcher,'--settings'],{encoding:'utf8'}));
   let root=value('--data-dir')||await ask('Where should Borg keep your documents?',existing.root);
   if(root==='~'||root.startsWith('~/')) root=path.join(os.homedir(),root.slice(2));

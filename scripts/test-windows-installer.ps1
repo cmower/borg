@@ -28,6 +28,13 @@ if (Test-Path -LiteralPath $desktop) { throw 'Desktop shortcut choice was not ap
 $settings = Get-Content (Join-Path $env:BORG_SETTINGS_DIR 'settings.json') -Raw | ConvertFrom-Json
 if ($settings.root -ne $dataFolder) { throw 'Upgrade forgot the document folder.' }
 if ([IO.File]::ReadAllText((Join-Path $dataFolder 'keep.txt')) -ne 'Preserve existing files') { throw 'Upgrade altered user files.' }
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Borg'
+$installedVersion = (Get-ItemProperty -LiteralPath $key).DisplayVersion
+Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '99.0.0'
+try {
+    $older = Start-Process -FilePath $Installer -ArgumentList ('/S /D='+$appFolder) -WindowStyle Hidden -Wait -PassThru
+    if ($older.ExitCode -ne 2) { throw 'Installer did not reject an older version.' }
+} finally { Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value $installedVersion }
 & $runtime $launcher --launch --no-browser
 $stop = Start-Process -FilePath (Join-Path $appFolder 'Borg.exe') -ArgumentList '--stop' -WindowStyle Hidden -Wait -PassThru
 if ($stop.ExitCode -ne 0) { throw 'Native launcher could not stop Borg.' }

@@ -27,4 +27,8 @@ assert.equal(JSON.parse(run(runtime,[launcher,'--settings'])).root,await fs.real
 assert.equal(await fs.readFile(path.join(root,'keep.txt'),'utf8'),'Keep existing documents');
 await assert.rejects(fs.lstat(shortcut),{code:'ENOENT'});
 run(runtime,[launcher,'--stop']);
+const markerFile=path.join(app,'borg-package.json'),marker=JSON.parse(await fs.readFile(markerFile,'utf8'));
+await fs.writeFile(markerFile,JSON.stringify({...marker,version:'99.0.0'}));
+try {assert.throws(()=>installer(['--no-desktop']),/newer than this installer/);}
+finally {await fs.writeFile(markerFile,JSON.stringify(marker));}
 console.log('Unix installer passed: custom folder, desktop shortcut, launch, remembered folder, upgrade and removing the shortcut.');

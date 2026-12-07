@@ -17,7 +17,7 @@ test('converts formatting, links, nested lists, checkbox text and source blocks'
 });
 test('preserves drawers and recurrence while converting tables',()=>{
   const {document,warnings}=parse('* TODO Repeat\nDEADLINE: <2026-12-09 Wed +1w>\n:PROPERTIES:\n:ID: abc\n:END:\n| A | B |\n| 1 | 2 |');
-  assert.equal(document.sections[0].deadline,'2026-12-09');assert.match(JSON.stringify(document),/\+1w/);assert.match(JSON.stringify(document),/:ID: abc/);assert.ok(warnings.length>=2);assert.ok(document.sections[0].body.content.some(n=>n.type==='table'));validateDocument(document);
+  assert.equal(document.sections[0].deadline,'2026-12-09');assert.deepEqual(document.sections[0].repeat,{every:1,unit:'week',from:'step'});assert.match(JSON.stringify(document),/\+1w/);assert.match(JSON.stringify(document),/:ID: abc/);assert.ok(warnings.length>=1);assert.ok(document.sections[0].body.content.some(n=>n.type==='table'));validateDocument(document);
 });
 test('imports supplied images and reports missing ones',()=>{
   const source='* Pictures\n[[file:images/one.png]]\n[[two.jpg]]';const src='/assets-local/'+'a'.repeat(64)+'.png';

@@ -4,6 +4,7 @@ Unicode true
 !include LogicLib.nsh
 !include FileFunc.nsh
 !include x64.nsh
+!include WordFunc.nsh
 
 !ifndef REGKEY
 !define REGKEY "Software\Borg"
@@ -30,6 +31,8 @@ Var DesktopIcon
 Var FolderInput
 Var DesktopCheck
 Var Dialog
+Var InstalledVersion
+Var VersionMessage
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Welcome aborg!"
@@ -51,6 +54,21 @@ Function .onInit
     Abort
   ${EndIf}
   SetShellVarContext current
+  ReadRegStr $InstalledVersion HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "DisplayVersion"
+  StrCpy $VersionMessage "Install Borg ${VERSION}"
+  ${If} $InstalledVersion != ""
+    ${VersionCompare} "$InstalledVersion" "${VERSION}" $0
+    ${If} $0 == 1
+      MessageBox MB_ICONSTOP "Borg $InstalledVersion is already installed. This installer contains the older version ${VERSION}. Download the latest Assimilate installer to keep your files compatible." /SD IDOK
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+    ${If} $0 == 0
+      StrCpy $VersionMessage "Reinstall Borg ${VERSION}"
+    ${Else}
+      StrCpy $VersionMessage "Update Borg $InstalledVersion to ${VERSION}"
+    ${EndIf}
+  ${EndIf}
   ReadRegStr $DataDir HKCU "${REGKEY}" "DataDir"
   ${If} $DataDir == ""
     StrCpy $DataDir "$PROFILE\borg"
@@ -72,7 +90,7 @@ Function .onInit
 FunctionEnd
 
 Function Preferences
-  !insertmacro MUI_HEADER_TEXT "Make yourself at home" "Choose where Borg keeps your documents."
+  !insertmacro MUI_HEADER_TEXT "$VersionMessage" "Your document folder and existing notes are preserved."
   nsDialogs::Create 1018
   Pop $Dialog
   ${If} $Dialog == error

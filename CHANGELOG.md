@@ -1,0 +1,27 @@
+# Changelog
+
+Versions use **major.minor.patch**. New compatible features increment the minor
+version; fixes increment the patch version. Breaking changes will be called out
+explicitly in release notes. Development releases currently use major version 0.
+
+## 0.2.0
+
+- Repeating tasks with daily, weekly, monthly and yearly intervals. Choose a fixed
+  schedule, count from completion, or advance one occurrence at a time.
+- Completing a repeat logs the occurrence, reopens TODO and advances its dates.
+  Month-end and leap-day anchors are retained on fixed schedules.
+- Collapsible completion histories with dates and recording times. Review counts
+  each occurrence, labels repeating tasks and preserves historical tags/priority.
+- Review filters for repeating and one-off tasks; correct a logged completion date
+  without changing the next occurrence. Repeating labels also appear in PDFs.
+- Import standard Org `+`, `++` and `.+` day/week/month/year repeaters. Unsupported
+  or conflicting repeat rules remain visible as text with an import warning.
+- Display the app version in Help. Assimilate identifies upgrades/reinstalls and
+  rejects older installers. Updates preserve the library and its selected folder.
+
+## 0.1.0
+
+- Initial Borg editor, agenda, review, rich content, Org/ZIP import, folders,
+  document references, code execution and PDF exports.
+- Assimilate installers for Windows x64, macOS arm64/x64 and Linux arm64/x64,
+  including a runtime, document-folder choice and optional desktop shortcut.

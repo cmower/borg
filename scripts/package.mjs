@@ -20,6 +20,7 @@ const win=target.startsWith('win32'),mac=target.startsWith('darwin');
 if(win && process.platform!=='win32') throw new Error('Build Windows installers on Windows.');
 if(!win && process.platform==='win32') throw new Error('Build macOS/Linux archives on a Unix host to preserve executable permissions.');
 const version=JSON.parse(await fs.readFile(path.join(repo,'package.json'),'utf8')).version;
+if(!/^\d+\.\d+\.\d+$/.test(version))throw new Error('Installer versions must use major.minor.patch, for example 0.2.0.');
 const nodeVersion='24.23.0';
 const cache=path.join(repo,'.cache','packaging'), output=path.join(repo,'release');
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(output,{recursive:true});
@@ -57,6 +58,7 @@ await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(pa
 await fs.copyFile(path.join(repo,'public','borg.ico'),path.join(payload,'borg.ico'));
 await fs.copyFile(path.join(repo,'README.md'),path.join(payload,'README.md'));
 await fs.writeFile(path.join(payload,'borg-package.json'),JSON.stringify({app:'borg',version,target,node:nodeVersion}));
+await fs.writeFile(path.join(payload,'package.json'),JSON.stringify({name:'borg',version,type:'module',private:true}));
 const require=createRequire(import.meta.url);
 let fflate=path.dirname(require.resolve('fflate'));
 while(!await fs.stat(path.join(fflate,'package.json')).catch(()=>null)) fflate=path.dirname(fflate);
@@ -100,7 +102,8 @@ if(!win) {
 let artifact;
 if(win) {
   const csc=process.env.CSC || path.join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
-  run(csc,['/nologo','/target:winexe','/optimize+','/platform:anycpu',`/win32icon:${path.join(payload,'borg.ico')}`,`/out:${path.join(payload,'Borg.exe')}`,'/reference:System.Windows.Forms.dll',path.join(repo,'packaging','Borg.cs')]);
+  const versionInfo=path.join(staging,'VersionInfo.cs');await fs.writeFile(versionInfo,`using System.Reflection;\n[assembly: AssemblyTitle("Borg")]\n[assembly: AssemblyVersion("${version}.0")]\n[assembly: AssemblyFileVersion("${version}.0")]\n`);
+  run(csc,['/nologo','/target:winexe','/optimize+','/platform:anycpu',`/win32icon:${path.join(payload,'borg.ico')}`,`/out:${path.join(payload,'Borg.exe')}`,'/reference:System.Windows.Forms.dll',path.join(repo,'packaging','Borg.cs'),versionInfo]);
   // Uninstaller deletes exactly the packaged files, preserving any unknown user files.
   const files=[],dirs=[];
   async function list(dir,relative='') {for(const e of await fs.readdir(dir,{withFileTypes:true})) {const name=path.join(relative,e.name);if(e.isDirectory()){await list(path.join(dir,e.name),name);dirs.push(name);}else files.push(name);}}
