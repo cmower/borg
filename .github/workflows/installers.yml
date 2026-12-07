@@ -18,6 +18,7 @@ jobs:
           - {os: ubuntu-24.04, target: linux-x64}
           - {os: ubuntu-24.04-arm, target: linux-arm64}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,6 +38,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/test-windows-installer.ps1
+      - name: Test Unix installation and upgrade
+        if: runner.os != 'Windows'
+        env:
+          BORG_TEST_PAYLOAD: ${{ steps.package.outputs.payload }}
+        run: node scripts/test-unix-installer.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: Assimilate-${{ matrix.target }}

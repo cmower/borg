@@ -40,12 +40,12 @@ try {
     const installedRuntime=path.join(installed,'runtime','node');
     execFileSync(installedRuntime,[path.join(installed,'launcher.mjs'),'--configure',root],{stdio:'inherit'});
     if(mac) {
+      const shortcut=path.join(os.homedir(),'Desktop','Borg.app');
+      const old=await fs.lstat(shortcut).catch(()=>null);
       if(desktop) {
-        const shortcut=path.join(os.homedir(),'Desktop','Borg.app');
-        const old=await fs.lstat(shortcut).catch(()=>null);
         if(old && (!old.isSymbolicLink()||await fs.readlink(shortcut)!==installRoot)) throw new Error(`Borg is installed, but ${shortcut} already exists. It was left unchanged.`);
         if(!old) await fs.symlink(installRoot,shortcut);
-      }
+      } else if(old?.isSymbolicLink() && await fs.readlink(shortcut)===installRoot) await fs.unlink(shortcut);
     } else {
       // Desktop Exec fields have their own quoting rules (not shell quoting).
       const quote=s=>'"'+s.replace(/[\\"`$]/g,'\\$&').replace(/%/g,'%%')+'"';
@@ -54,10 +54,11 @@ try {
       await fs.mkdir(apps,{recursive:true});
       await fs.writeFile(path.join(apps,'borg.desktop'),text,{mode:0o755});
       await fs.writeFile(path.join(apps,'borg-stop.desktop'),text.replace('Name=Borg','Name=Stop Borg').replace(/\nExec=([^\n]+)/,'\nExec=$1 --stop'),{mode:0o755});
-      if(desktop) {
-        let dir;try{dir=execFileSync('xdg-user-dir',['DESKTOP'],{encoding:'utf8'}).trim();}catch{dir=path.join(os.homedir(),'Desktop');}
-        await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,'borg.desktop'),text,{mode:0o755});
-      }
+      let dir;try{dir=execFileSync('xdg-user-dir',['DESKTOP'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{dir=path.join(os.homedir(),'Desktop');}
+      const shortcut=path.join(dir,'borg.desktop'),old=await fs.readFile(shortcut,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+      if(old && !old.includes(`Exec=${quote(path.join(installed,'borg'))}\n`)) throw new Error(`Borg is installed, but ${shortcut} belongs to another app. It was left unchanged.`);
+      if(desktop) {await fs.mkdir(dir,{recursive:true});await fs.writeFile(shortcut,text,{mode:0o755});}
+      else if(old) await fs.unlink(shortcut);
     }
     console.log('\nBorg is installed. Open Borg from your applications or desktop.\nYour documents will be kept when you upgrade the app.');
   }
