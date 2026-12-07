@@ -47,6 +47,7 @@ function App() {
       await refresh();
     })();
     try { await pending.current; } finally { pending.current=null; }
+    if(dirty.current) return flush();
   }
   function change(fn) {
     if(!state.current) return;
@@ -124,7 +125,7 @@ function App() {
           <div className="document-kicker"><span><FileText size={15}/> DOCUMENT</span><div><button title="Fold or unfold all sections" onClick={()=>{const collapse=sections.some(s=>!s.collapsed); change(doc=>{ const walk=items=>items.map(s=>({...s,collapsed:collapse,children:walk(s.children)})); return {...doc,sections:walk(doc.sections)}; });}}><ChevronsUpDown size={17}/>Fold all</button><button title="Download this document (images remain in your assets folder)" onClick={()=>download(current.id.replaceAll('/','-'),current.document)}><Download size={17}/></button></div></div>
           <input className="document-title" aria-label="Document title" maxLength="300" value={current.document.title} onChange={e=>change(doc=>({...doc,title:e.target.value || 'Untitled'}))}/>
           <div className="document-meta"><span>{sections.length} sections</span><span>{sections.filter(s=>s.status&&s.status!=='DONE').length} open tasks</span><span className="file-name">{current.id}</span></div>
-          <div className="section-list">{current.document.sections.map(s=><Section key={s.id} section={s} depth={0} update={updateSection} change={change} active={setEditor} upload={upload} onError={setError} restructure={restructure}/>)}</div>
+          <div className="section-list">{current.document.sections.map(s=><Section key={s.id} section={s} depth={0} update={updateSection} change={change} active={setEditor} upload={upload} onError={setError} restructure={restructure} onSave={flush}/>)}</div>
           <button className="add-section" onClick={()=>change(doc=>({...doc,sections:[...doc.sections,makeSection()]}))}><Plus size={18}/>Add a section</button>
           {undo && undo.generation===generation.current && <button className="undo-structure" onClick={()=>{change(()=>undo.document);setEpoch(n=>n+1);setUndo(null);}}><Undo2 size={16}/>Undo section change</button>}
           <footer className="document-footer"><img src="/borg.svg" alt=""/>A place for everything on your mind.</footer>
@@ -143,8 +144,14 @@ function App() {
   </div>;
 }
 
-function Section({section:s,depth,update,change,active,upload,onError,restructure}) {
-  const [properties,setProperties]=useState(false);
+function Section({section:s,depth,update,change,active,upload,onError,restructure,onSave}) {
+  const [properties,setProperties]=useState(false), [saving,setSaving]=useState(false);
+  async function saveAndClose() {
+    setSaving(true);
+    try { await onSave(); setProperties(false); }
+    catch(error) { onError(error.message); }
+    finally { setSaving(false); }
+  }
   return <section id={'section-'+s.id} className={'outline-section depth-'+Math.min(depth,3)+(s.collapsed?' folded':'')}>
     <div className="section-heading"><button className="fold-button" aria-label={(s.collapsed?'Expand ':'Collapse ')+s.title} aria-expanded={!s.collapsed} onClick={()=>update(s.id,{collapsed:!s.collapsed})}>{s.collapsed?<ChevronRight size={20}/>:<ChevronDown size={20}/>}</button>
       {s.status&&<button className={'status-badge status-'+s.status} title="Click to cycle task status" onClick={()=>update(s.id,{status:s.status==='DONE'?'TODO':'DONE'})}>{s.status}</button>}
@@ -153,8 +160,8 @@ function Section({section:s,depth,update,change,active,upload,onError,restructur
       {s.deadline&&<span className={'section-deadline '+(s.deadline<localDate()&&s.status!=='DONE'?'overdue':'')} title={'Deadline '+s.deadline}><CalendarDays size={13}/>{prettyDate(s.deadline)}</span>}
       <div className="section-actions"><button aria-label={'Add subsection to '+s.title} title="Add subsection" disabled={depth>=16} onClick={()=>update(s.id,{collapsed:false,children:[...s.children,makeSection()]})}><Plus size={17}/></button><button aria-label={'Properties for '+s.title} title="Task and section properties" aria-expanded={properties} onClick={()=>setProperties(!properties)}><Settings2 size={17}/></button></div>
     </div>
-    {properties&&<div className="properties"><div className="property-grid"><label>Status<select value={s.status} onChange={e=>update(s.id,{status:e.target.value})}><option value="">Note</option>{['TODO','NEXT','WAITING','DONE'].map(v=><option key={v}>{v}</option>)}</select></label><label>Priority<select value={s.priority} onChange={e=>update(s.id,{priority:e.target.value})}><option value="">None</option><option value="A">A · High</option><option value="B">B · Medium</option><option value="C">C · Low</option></select></label><label>Deadline<input type="date" value={s.deadline} onChange={e=>update(s.id,{deadline:e.target.value})}/></label><label>Scheduled<input type="date" value={s.scheduled} onChange={e=>update(s.id,{scheduled:e.target.value})}/></label></div><label className="tags-input">Tags <input placeholder="work, ideas, personal" value={s.tags.join(', ')} onChange={e=>update(s.id,{tags:e.target.value.split(',').slice(0,30).map(t=>t.trim().slice(0,100))})}/></label><div className="structure-actions"><button onClick={()=>restructure(s.id,'up')}><ArrowUp size={15}/>Move up</button><button onClick={()=>restructure(s.id,'down')}><ArrowDown size={15}/>Move down</button><button disabled={depth>=16} onClick={()=>restructure(s.id,'indent')}><IndentIncrease size={15}/>Nest</button><button disabled={!depth} onClick={()=>restructure(s.id,'outdent')}><IndentDecrease size={15}/>Unnest</button><button className="danger" onClick={()=>{if(window.confirm('Delete this section and its subsections? You can undo immediately afterwards.'))restructure(s.id,'delete');}}><Trash2 size={15}/>Delete</button></div></div>}
-    {!s.collapsed&&<div className="section-body"><RichEditor section={s} onChange={body=>update(s.id,{body})} onActive={active} upload={upload} onError={onError}/>{s.children.length>0&&<div className="nested-sections">{s.children.map(child=><Section key={child.id} section={child} depth={depth+1} update={update} change={change} active={active} upload={upload} onError={onError} restructure={restructure}/>)}</div>}</div>}
+    {properties&&<div className="properties" aria-busy={saving}><div className="property-grid"><label>Status<select value={s.status} onChange={e=>update(s.id,{status:e.target.value})}><option value="">Note</option>{['TODO','NEXT','WAITING','DONE'].map(v=><option key={v}>{v}</option>)}</select></label><label>Priority<select value={s.priority} onChange={e=>update(s.id,{priority:e.target.value})}><option value="">None</option><option value="A">A · High</option><option value="B">B · Medium</option><option value="C">C · Low</option></select></label><label>Deadline<input type="date" value={s.deadline} onChange={e=>update(s.id,{deadline:e.target.value})}/></label><label>Scheduled<input type="date" value={s.scheduled} onChange={e=>update(s.id,{scheduled:e.target.value})}/></label></div><label className="tags-input">Tags <input placeholder="work, ideas, personal" value={s.tags.join(', ')} onChange={e=>update(s.id,{tags:e.target.value.split(',').slice(0,30).map(t=>t.trim().slice(0,100))})}/></label><div className="structure-actions"><button onClick={()=>restructure(s.id,'up')}><ArrowUp size={15}/>Move up</button><button onClick={()=>restructure(s.id,'down')}><ArrowDown size={15}/>Move down</button><button disabled={depth>=16} onClick={()=>restructure(s.id,'indent')}><IndentIncrease size={15}/>Nest</button><button disabled={!depth} onClick={()=>restructure(s.id,'outdent')}><IndentDecrease size={15}/>Unnest</button><button className="danger" onClick={()=>{if(window.confirm('Delete this section and its subsections? You can undo immediately afterwards.'))restructure(s.id,'delete');}}><Trash2 size={15}/>Delete</button></div><div className="properties-footer"><button className="primary save-properties" disabled={saving} onClick={saveAndClose}><Check size={16}/>{saving ? 'Saving…' : 'Save & close'}</button></div></div>}
+    {!s.collapsed&&<div className="section-body"><RichEditor section={s} onChange={body=>update(s.id,{body})} onActive={active} upload={upload} onError={onError}/>{s.children.length>0&&<div className="nested-sections">{s.children.map(child=><Section key={child.id} section={child} depth={depth+1} update={update} change={change} active={active} upload={upload} onError={onError} restructure={restructure} onSave={onSave}/>)}</div>}</div>}
     {s.collapsed&&<button className="folded-summary" onClick={()=>update(s.id,{collapsed:false})}>{s.children.length?`${s.children.length} nested section${s.children.length===1?'':'s'} · `:''}Expand to read</button>}
   </section>;
 }

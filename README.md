@@ -56,6 +56,7 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 - Create and rename documents; edits save automatically. **Saved locally** confirms persistence.
 - Rename headings, add sections and subsections, and fold an individual section or the entire outline.
 - Open the sliders beside a heading for task status (`TODO`, `NEXT`, `WAITING`, `DONE`), priority (`A`, `B`, `C`), scheduled date, deadline, and tags.
+- Use **Save & close** to finish editing task properties. The panel closes after saving succeeds and stays open if saving fails.
 - In that panel, move a section up/down, nest/unnest it, or delete it. The immediate undo button restores a section operation until the next edit. Text editing has its own undo/redo history.
 - Format text with the toolbar: bold, italic, underline, strike, headings, numbered/bullet lists, quotes, code, links, and dividers. Markdown typing shortcuts work too.
 - Paste screenshots or images copied with a website's **Copy image** command. Or use the image button and file drag-and-drop. Select an image to expose its four corner handles, numeric width, and alt text. PNG, JPEG, GIF, and WebP up to 12 MB are supported. The original image is retained; resizing changes its displayed width only.
