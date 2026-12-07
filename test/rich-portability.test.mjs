@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { zipSync, strToU8 } from 'fflate';
+import { Store } from '../lib/store.mjs';
+import { newDocument, section, validateDocument } from '../lib/model.mjs';
+import { ensureReferences, referenceTargets } from '../lib/references.mjs';
+import { linkedTarget, linkedDocument, documentHref } from '../lib/links.mjs';
+import { searchDocument } from '../lib/search.mjs';
+import { exportArchive, importArchive, unpackArchive } from '../lib/archive.mjs';
+import { createServer } from '../server.mjs';
+import { importOrg } from '../lib/org.mjs';
+
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==','base64');
+const para=text=>({type:'paragraph',content:[{type:'text',text}]});
+const table=()=>({type:'table',attrs:{caption:'Measurements'},content:[{type:'tableRow',content:[{type:'tableHeader',content:[para('Name')]},{type:'tableHeader',content:[para('Result')]}]},{type:'tableRow',content:[{type:'tableCell',content:[para('Experiment')]},{type:'tableCell',content:[para('42')]}]}]});
+async function fixture(t){const root=await fs.mkdtemp(path.join(os.tmpdir(),'borg-rich-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));const store=new Store(root);await store.init();return store;}
+function richDocument(src='/assets-local/'+'a'.repeat(64)+'.png') {
+  const doc=newDocument('Research log');doc.sections[0].title='Results';doc.sections[0].collapsed=true;
+  doc.sections[0].body.content=[{type:'paragraph',content:[{type:'text',text:'Blue highlighted evidence',marks:[{type:'textStyle',attrs:{color:'#287fc1'}},{type:'highlight',attrs:{color:'#fff2a8'}}]}]},table(),{type:'equation',attrs:{latex:'E = mc^2',caption:'Energy'}},{type:'image',attrs:{src,caption:'Spectrum',width:480,align:'center'}}];
+  return validateDocument(doc);
+}
+test('colours, tables, equations and references persist; malformed rich nodes are rejected',async t=>{
+  const store=await fixture(t),src=(await store.image(png,'image/png')).src,doc=richDocument(src);
+  await store.save('research.borg',doc,null);assert.deepEqual((await store.read('research.borg')).document,doc);
+  for(const mutate of [d=>d.sections[0].body.content[0].content[0].marks[0].attrs.color='url(javascript:bad)',d=>d.sections[0].body.content[1].content[0].content[0].attrs={colspan:0},d=>d.sections[0].body.content[2].attrs.latex=42,d=>d.sections[0].body.content[3].attrs.referenceId='bad"<id']){const broken=structuredClone(doc);mutate(broken);assert.throws(()=>validateDocument(broken));}
+});
+test('targets include folded subsections and retain IDs while numbering follows document order',()=>{
+  const doc=richDocument(),original=structuredClone(doc);
+  assert.deepEqual(ensureReferences(structuredClone(doc)),original);
+  const before=referenceTargets(doc);assert.deepEqual(before.map(t=>t.kind),['Section','Table','Equation','Figure']);
+  const anchor=before.find(t=>t.kind==='Table').targetId;
+  doc.sections.unshift(section('Earlier',{collapsed:true,body:{type:'doc',content:[table()]}}));validateDocument(doc);
+  assert.equal(referenceTargets(doc).find(t=>t.targetId===anchor).number,2);
+  const href=documentHref('folder/my & notes.borg',doc.sections[1].id,anchor);
+  assert.deepEqual(linkedTarget(href),{id:'folder/my & notes.borg',sectionId:doc.sections[1].id,targetId:anchor});
+  assert.equal(linkedDocument('/#document=old%20notes.borg'),'old notes.borg');assert.equal(linkedTarget('/#document=%QQ'),null);
+});
+test('search returns literal highlighted-text snippets and exact folded-section targets',()=>{
+  const doc=richDocument();doc.sections[0].tags=['physics'];doc.sections[0].children=[section('Nested',{body:{type:'doc',content:[para('A long introduction '.repeat(12)+'needle [x]. A useful ending.')]}})];
+  for(const query of ['spectrum','energy','physics','experiment','BLUE HIGHLIGHTED'])assert.equal(searchDocument('a.borg',doc,query)[0].sectionId,doc.sections[0].id);
+  const result=searchDocument('a.borg',doc,'needle [x]')[0];assert.equal(result.sectionId,doc.sections[0].children[0].id);assert.ok(result.snippet.startsWith('…'));assert.match(result.snippet,/needle \[x\]/);assert.ok(result.snippet.length<300);
+  assert.equal(searchDocument('a.borg',doc,'not here').length,0);
+});
+test('library ZIP round-trip preserves images, rich bodies, references, pins and order without overwriting',async t=>{
+  const source=await fixture(t),target=await fixture(t),src=(await source.image(png,'image/png')).src,doc=richDocument(src);
+  await source.save('research.borg',doc,null);const second=newDocument('References');second.sections[0].body.content=[{type:'paragraph',content:[{type:'text',text:'Equation 1',marks:[{type:'link',attrs:{href:documentHref('research.borg',doc.sections[0].id,referenceTargets(doc).find(t=>t.kind==='Equation').targetId)}}]}]}];
+  await source.save('links.borg',second,null);await source.saveWorkspace({order:['research.borg','links.borg','welcome.borg'],pinned:['research.borg']},null);
+  await target.save('research.borg',newDocument('Already here'),null);
+  const zip=await source.serial(()=>exportArchive(source)),contents=unpackArchive(zip);assert.ok(contents['assets/'+src.split('/').at(-1)]);assert.ok(contents['.workspace.json']);assert.ok(!Object.keys(contents).some(n=>n.startsWith('.history/')));
+  const {results}=await importArchive(target,zip);assert.ok(results.every(r=>r.ok));
+  const imported=results.find(r=>r.name==='research.borg');assert.notEqual(imported.id,'research.borg');assert.equal((await target.read('research.borg')).document.title,'Already here');assert.deepEqual((await target.read(imported.id)).document,doc);
+  const importedLink=(await target.read(results.find(r=>r.name==='links.borg').id)).document.sections[0].body.content[0].content[0].marks[0].attrs.href;
+  assert.equal(linkedTarget(importedLink).id,imported.id);assert.equal(linkedTarget(importedLink).targetId,referenceTargets(doc).find(t=>t.kind==='Equation').targetId);
+  assert.equal((await target.workspace()).pinned[0],imported.id);assert.deepEqual(await fs.readFile(path.join(target.root,'assets',src.split('/').at(-1))),png);
+});
+test('ZIP Org import resolves relative images and converts tables; missing Borg assets are reported',async t=>{
+  const store=await fixture(t),zip=zipSync({'notes/work.org':strToU8('#+TITLE: Old work\n* Notes\n[[file:../images/plot.png]]\n| Name | Result |\n|------+--------|\n| A | 42 |'),'images/plot.png':png,'broken.borg':strToU8(JSON.stringify(richDocument()))});
+  const {results}=await importArchive(store,zip);assert.equal(results[0].ok,true);assert.equal(results[1].ok,false);assert.match(results[1].warnings.join(' '),/Missing image/);
+  const imported=(await store.read(results[0].id)).document;assert.equal(imported.sections[0].body.content[0].type,'image');assert.equal(imported.sections[0].body.content[1].type,'table');assert.equal(imported.sections[0].body.content[1].content[0].content[0].type,'tableHeader');
+});
+test('ZIP rejects traversal, duplicate case-folded paths, huge declared sizes and corrupt archives before importing',()=>{
+  for(const name of ['../escape.org','/absolute.org','C:/drive.org','folder\\escape.org'])assert.throws(()=>unpackArchive(zipSync({[name]:strToU8('* Notes')})),/unsafe path/);
+  assert.throws(()=>unpackArchive(zipSync({'a.org':strToU8('* One'),'A.org':strToU8('* Two')})),/duplicate/);
+  const zip=Buffer.from(zipSync({'big.org':strToU8('* Notes')}));const offset=zip.indexOf(Buffer.from([0x50,0x4b,0x01,0x02]));zip.writeUInt32LE(300*1024*1024,offset+24);assert.throws(()=>unpackArchive(zip),/exceeds the limit/);
+  assert.throws(()=>unpackArchive(Buffer.from('not a zip')),/could not be read/);
+});
+test('Org tables and display equations import as editable rich blocks',()=>{
+  const {document}=importOrg('* Data\n#+CAPTION: Sample\n| X | Y |\n|---+---|\n| 1 | 2 |\n\n\\[\n\\frac{a}{b}\n\\]');validateDocument(document);
+  assert.equal(document.sections[0].body.content[0].attrs.caption,'Sample');assert.equal(document.sections[0].body.content[1].type,'equation');
+});
+test('HTTP search, authenticated ZIP download and ZIP import round-trip',async t=>{
+  const store=await fixture(t),server=await createServer({root:store.root});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));});
+  const base='http://127.0.0.1:'+server.address().port,{token}=await (await fetch(base+'/api/config')).json(),headers={'X-Borg-Token':token};
+  const search=await(await fetch(base+'/api/search?q=deadline')).json();assert.ok(search.results.some(r=>r.sectionId));
+  assert.equal((await fetch(base+'/api/library.zip')).status,403);const download=await fetch(base+'/api/library.zip',{headers});assert.equal(download.headers.get('content-type'),'application/zip');const bytes=await download.arrayBuffer();
+  const imported=await fetch(base+'/api/import/zip',{method:'POST',headers,body:bytes});assert.equal(imported.status,200);assert.ok((await imported.json()).results.every(r=>r.ok));
+  assert.equal((await fetch(base+'/api/import/zip',{method:'POST',body:bytes})).status,403);
+});

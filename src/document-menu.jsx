@@ -30,7 +30,7 @@ export function DocumentMenu({ menu, close, action }) {
   }
   return <div ref={ref} className="document-menu" role="menu" aria-label={`Actions for ${menu.file.title}`} style={position} onKeyDown={key} onContextMenu={e=>e.preventDefault()}>
     <div className="menu-document-title">{menu.file.title}</div>
-    {[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["trash","Move to Trash",Trash2]].map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
+    {[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["pdf","Export PDF…",Download],["trash","Move to Trash",Trash2]].map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
   </div>;
 }
 

@@ -12,7 +12,12 @@ import { arrangeDocuments, reorderDocuments, cleanTags, tagColour, matchesTags }
 import { DismissibleDetails } from './dismissible-details';
 import { Review } from './review';
 import { completionDates } from '../lib/review.mjs';
+import { referenceMap, referenceTargets } from '../lib/references.mjs';
+import { ReferenceContext } from './rich-blocks';
+import { SearchDialog } from './search-dialog';
+import { DocumentExport } from './document-export';
 import './styles.css';
+import './rich-content.css';
 
 function TagPills({tags}) { return <span className="tag-pills">{cleanTags(tags).map(tag=><span key={tag} className={'tag-pill tag-colour-'+tagColour(tag)}>{tag}</span>)}</span>; }
 
@@ -33,6 +38,7 @@ function App() {
   const [taskFilter,setTaskFilter] = useState('all'), [undo,setUndo] = useState(null), [busy,setBusy] = useState(false), [newTitle,setNewTitle] = useState(null), [importing,setImporting] = useState(false);
   const [menu,setMenu]=useState(null), [renaming,setRenaming]=useState(null), [trash,setTrash]=useState([]), [trashErrors,setTrashErrors]=useState([]), [trashLoading,setTrashLoading]=useState(false), [notice,setNotice]=useState(null), [selectedTasks,setSelectedTasks]=useState([]);
   const [taskEditing,setTaskEditing]=useState(null);
+  const [searching,setSearching]=useState(false),[exporting,setExporting]=useState(null);
   const [workspace,setWorkspace]=useState({order:[],pinned:[],revision:null}),[dragging,setDragging]=useState(null),[dropTarget,setDropTarget]=useState(null),[tagFilter,setTagFilter]=useState([]),[deleting,setDeleting]=useState(null);
   const actionLock=useRef(false);
   const state = useRef(null), dirty = useRef(false), generation = useRef(0), pending = useRef(null), timer = useRef(), configRef = useRef(), importPicker = useRef();
@@ -71,19 +77,20 @@ function App() {
     clearTimeout(timer.current); timer.current=setTimeout(()=>flush().catch(()=>{}),650);
   }
   const updateSection = (id,patch) => change(doc=>({...doc,sections:mapSections(doc.sections,id,s=>[{...s,...patch}])}));
-  async function openDocument(id,sectionId) {
+  async function openDocument(id,sectionId,targetId) {
     setBusy(true);
     try {
       await flush(); const next=await api('/api/document/'+encodeURIComponent(id));
       const cached=localStorage.getItem(draftKey(id));
       if(cached) { try { const draft=JSON.parse(cached); if(window.confirm('Recover unsaved edits for this document? Cancel opens the saved disk version.')) { next.document=draft.document; next.revision=draft.revision; dirty.current=true; setStatus('Recovered edits'); } else { localStorage.removeItem(draftKey(id)); } } catch {} }
       apply(next); window.history.replaceState(null,'','/#document='+encodeURIComponent(next.id)); setEpoch(n=>n+1); setEditor(null); setView('documents'); setStatus(dirty.current?'Recovered edits':'Saved locally'); setUndo(null);
-      if(sectionId) { change(doc=>({...doc,sections:mapSections(doc.sections,sectionId,s=>[{...s,collapsed:false}])})); change(doc=>{ const found=locate(doc.sections,sectionId); let parent=found?.parent; while(parent) { parent.collapsed=false; parent=locate(doc.sections,parent.id)?.parent; } return doc; }); setTimeout(()=>document.getElementById('section-'+sectionId)?.scrollIntoView({behavior:'smooth',block:'center'}),100); }
+      if(targetId) { const target=referenceTargets(next.document).find(t=>t.targetId===targetId); if(target)sectionId=target.sectionId;else setNotice({message:'This reference target no longer exists. The document has been opened.'}); }
+      if(sectionId) { change(doc=>{ let found=locate(doc.sections,sectionId); if(found)found.items[found.index].collapsed=false; let parent=found?.parent; while(parent) { parent.collapsed=false; parent=locate(doc.sections,parent.id)?.parent; } return doc; }); setTimeout(()=>{const element=document.getElementById(targetId?'reference-'+targetId:'section-'+sectionId)||document.getElementById('section-'+sectionId);element?.scrollIntoView({behavior:'smooth',block:'center'});element?.classList.add('reference-flash');setTimeout(()=>element?.classList.remove('reference-flash'),2500);},180); }
       else if(dirty.current) timer.current=setTimeout(()=>flush().catch(()=>{}),650);
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
   useEffect(()=>{
-    (async()=>{ try { const c=await api('/api/config'); configRef.current=c; setConfig(c); const result=await api('/api/documents'); setLibrary(result.documents); setFileErrors(result.errors); setWorkspace(result.workspace); const requested=new URLSearchParams(location.hash.slice(1)).get('document');if(requested)await openDocument(requested);else if(result.documents.length) await openDocument(result.documents[0].id); else setStatus('Ready'); } catch(e) { setError(e.message); setStatus('Disconnected'); } })();
+    (async()=>{ try { const c=await api('/api/config'); configRef.current=c; setConfig(c); const result=await api('/api/documents'); setLibrary(result.documents); setFileErrors(result.errors); setWorkspace(result.workspace); const requested=new URLSearchParams(location.hash.slice(1)).get('document');if(requested)await openDocument(requested,new URLSearchParams(location.hash.slice(1)).get('section'),new URLSearchParams(location.hash.slice(1)).get('target'));else if(result.documents.length) await openDocument(result.documents[0].id); else setStatus('Ready'); } catch(e) { setError(e.message); setStatus('Disconnected'); } })();
     const unload=e=>{ if(dirty.current || pending.current) { e.preventDefault(); e.returnValue=''; } };
     window.addEventListener('beforeunload',unload); return ()=>window.removeEventListener('beforeunload',unload);
   },[]);
@@ -96,6 +103,14 @@ function App() {
     if(file.size>12*1024*1024) throw new Error('Images must be smaller than 12 MB.');
     setStatus('Adding image…'); const result=await api('/api/images',{method:'POST',headers:{'Content-Type':file.type},body:file}); return result.src;
   }
+  async function loadLinkDocument(id) { return state.current?.id===id?structuredClone(state.current.document):(await api('/api/document/'+encodeURIComponent(id))).document; }
+  async function showSearch() { try { await flush(); setSearching(true); } catch(e) { setError(e.message); } }
+  async function downloadLibrary() {
+    if(actionLock.current)return;actionLock.current=true;setBusy(true);
+    try { await flush();const res=await fetch('/api/library.zip',{headers:{'X-Borg-Token':configRef.current.token}});if(!res.ok)throw new Error((await res.json()).error);const url=URL.createObjectURL(await res.blob()),a=document.createElement('a');a.href=url;a.download='borg-library-'+localDate()+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice({message:'Library ZIP downloaded: documents, images, order, and pins.'}); }
+    catch(e) { setError(e.message); } finally { actionLock.current=false;setBusy(false); }
+  }
+  async function importZip(file) { await flush();const result=await api('/api/import/zip',{method:'POST',headers:{'Content-Type':'application/zip'},body:file});await refresh();return result.results; }
   function restructure(id,action) {
     const before=structuredClone(state.current.document);
     change(doc=>{
@@ -174,6 +189,7 @@ function App() {
     try{
       await flush();const loaded=await api('/api/document/'+encodeURIComponent(file.id));
       if(action==='export')download(file.id.replaceAll('/','-'),loaded.document);
+      if(action==='pdf')setExporting(loaded);
       if(action==='duplicate'){
         const doc=structuredClone(loaded.document);doc.title=(doc.title.slice(0,293)+' (copy)').slice(0,300);
         const renew=items=>items.forEach(item=>{item.id=crypto.randomUUID();renew(item.children);});renew(doc.sections);
@@ -228,13 +244,13 @@ function App() {
   const visibleTasks=tasks.filter(t=>(scope==='done'?t.status==='DONE':t.status!=='DONE') && (taskFilter==='all'||t.priority===taskFilter) && matchesTags(t,tagFilter) && (!query||[t.title,t.fileTitle,...t.tags].join(' ').toLowerCase().includes(query.toLowerCase())) && (scope==='today'?taskDate(t)&&taskDate(t)<=today:scope==='week'?taskDate(t)&&taskDate(t)<=weekEnd:scope==='unscheduled'?!taskDate(t):true)).sort((a,b)=>(taskDate(a)||'9999').localeCompare(taskDate(b)||'9999')||(a.priority||'Z').localeCompare(b.priority||'Z'));
   const groups=groupTasks(visibleTasks,today);
   const groupLabel=label=>/^\d{4}-\d{2}-\d{2}$/.test(label)?new Date(label+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}):label;
-  const visibleFiles=library.filter(f=>!query || (f.title+' '+f.text).toLowerCase().includes(query.toLowerCase()));
-  return <CodeApiContext.Provider value={api}><div className={'app '+(!sidebar?'sidebar-hidden':'')}>
+  const visibleFiles=library;
+  return <CodeApiContext.Provider value={api}><ReferenceContext.Provider value={current?referenceMap(current.document):{}}><div className={'app '+(!sidebar?'sidebar-hidden':'')}>
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('documents');}}><img src="/borg.svg" alt="Borg cyborg head"/><span>borg<span className="brand-dot">.</span><small>BROWSER ORG</small></span></a>
       <div className="workspace-label">VIEWER <span>LOCAL</span></div>
       <nav className="main-nav"><button className={view==='documents'?'active':''} onClick={()=>setView('documents')}><BookOpen size={19}/>Document</button><button className={view==='agenda'?'active':''} onClick={async()=>{try{await flush();setView('agenda');setQuery('');}catch{}}}><CalendarDays size={19}/>Agenda<span>{allOpen.length}</span></button><button className={view==='review'?'active':''} onClick={async()=>{try{await flush();await refresh();setView('review');setQuery('');}catch(e){setError(e.message);}}}><BarChart3 size={19}/>Review</button></nav>
-      <label className="search"><Search size={17}/><input placeholder="Find anything…" aria-label="Search documents and tasks" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
+      <button className="search search-launcher" aria-label="Search documents" onClick={showSearch}><Search size={17}/><span>Find anything…</span></button>
       <div className="file-heading"><span>DOCUMENTS</span><button aria-label="New document" title="New document" onClick={()=>setNewTitle('')}><Plus size={18}/></button></div>
       <div className="file-list">{visibleFiles.map((file,index)=><React.Fragment key={file.id}>
         {visibleFiles.some(d=>d.pinned)&&(index===0||visibleFiles[index-1].pinned!==file.pinned)&&<div className="file-group-label">{file.pinned?<><Pin size={12}/>Pinned</>:'Other documents'}</div>}
@@ -242,18 +258,18 @@ function App() {
           <button className="document-grip" aria-label={'Drag to reorder '+file.title} title="Drag to reorder; use the menu to move with the keyboard" onPointerDown={e=>startDocumentDrag(e,file)}><GripVertical size={15}/></button>
           <button className="file" disabled={busy} onClick={()=>openDocument(file.id)}>{file.pinned?<Pin size={16}/>:<FileText size={17}/>}<span>{file.title}</span>{file.tasks.filter(t=>t.status!=='DONE').length>0&&<small>{file.tasks.filter(t=>t.status!=='DONE').length}</small>}</button><button className="file-menu-button" aria-label={'Actions for '+file.title} aria-haspopup="menu" aria-expanded={menu?.file.id===file.id} disabled={busy} onClick={e=>showMenu(e,file)}><MoreHorizontal size={18}/></button>
         </div></React.Fragment>)}{!visibleFiles.length&&<p className="small muted">{query?'No matching documents.':'No documents yet.'}</p>}</div>
-      <button className="new-document" onClick={()=>setNewTitle('')}><Plus size={18}/>New document</button>
-      <div className="sidebar-bottom"><div className="local-folder"><FolderOpen size={18}/><div><strong>On your computer</strong><span title={config?.root}>{config?.root || 'Connecting…'}</span></div></div><button onClick={()=>setHelp(true)}><HelpCircle size={17}/>A little help</button><button onClick={()=>setImporting(true)}><Upload size={17}/>Import files</button><button className={view==='trash'?'trash-link active':'trash-link'} onClick={showTrash}><Trash2 size={17}/>Trash</button></div>
+      <div className="sidebar-bottom"><div className="local-folder"><FolderOpen size={18}/><div><strong>On your computer</strong><span title={config?.root}>{config?.root || 'Connecting…'}</span></div></div><button onClick={()=>setHelp(true)}><HelpCircle size={17}/>A little help</button><button onClick={()=>setImporting(true)}><Upload size={17}/>Import files</button><button disabled={busy} onClick={downloadLibrary}><Download size={17}/>Download library ZIP</button><button className={view==='trash'?'trash-link active':'trash-link'} onClick={showTrash}><Trash2 size={17}/>Trash</button></div>
     </aside>
     <div className="main-shell">
       <header className="topbar"><button className="icon-button" aria-label="Toggle sidebar" onClick={()=>setSidebar(!sidebar)}>{sidebar?<PanelLeftClose size={20}/>:<PanelLeftOpen size={20}/>}</button><div className="breadcrumbs">Viewer <ChevronRight size={14}/><span>{view==='agenda'?'Agenda':view==='review'?'Review':view==='trash'?'Trash':current?.document.title || 'Documents'}</span></div><span className={'save-status '+(status.includes('Conflict')||status==='Not saved'?'warning':'')} role="status">{status==='Saved locally'&&<Check size={15}/>} {status}</span><button className="icon-button" aria-label="Help and settings" onClick={()=>setHelp(true)}><HelpCircle size={19}/></button></header>
       {error&&<div className="error-banner" role="alert"><span>{error}</span>{dirty.current&&<><button onClick={()=>download('recovered-'+current.id.replaceAll('/','-'),current.document)}>Download edits</button><button onClick={()=>flush().catch(()=>{})}>Retry save</button><button onClick={async()=>{ if(window.confirm('Discard unsaved edits and reload from disk? Download your edits first if you want to keep them.')) { dirty.current=false;clearTimeout(timer.current);localStorage.removeItem(draftKey(current.id));setError('');await openDocument(current.id); } }}>Reload disk version</button></>}<button aria-label="Dismiss message" onClick={()=>setError('')}><X size={17}/></button></div>}
       {fileErrors.length>0&&<div className="error-banner">{fileErrors.map(e=>e.id).join(', ')} could not be opened. The original files are untouched.</div>}
       {notice&&<div className="notice-banner" role="status"><span>{notice.message}</span>{notice.trashId&&<button disabled={busy} onClick={()=>restoreDocument(notice.trashId)}>Undo</button>}<button aria-label="Dismiss notification" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
+      {view!=='documents'&&<label className="view-search"><Search size={16}/><input placeholder="Filter this view…" aria-label="Filter current view" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear filter" onClick={()=>setQuery('')}><X size={14}/></button>}</label>}
       {view==='review'?<Review tasks={tasks} library={library} query={query} onOpen={openDocument} onEdit={editAgendaTask} busy={busy}/>:view==='trash'?<TrashView entries={trash} errors={trashErrors} restore={restoreDocument} remove={setDeleting} busy={busy} loading={trashLoading} query={query}/>:view==='documents' ? <>
-        <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library}/>
+        <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library} loadDocument={loadLinkDocument}/>
         {current?<div className="document-layout"><main className="document" inert={busy?true:undefined} key={current.id+':'+epoch}>
-          <div className="document-kicker"><span><FileText size={15}/> DOCUMENT</span><div><button title="Fold or unfold all sections" onClick={()=>{const collapse=sections.some(s=>!s.collapsed); change(doc=>{ const walk=items=>items.map(s=>({...s,collapsed:collapse,children:walk(s.children)})); return {...doc,sections:walk(doc.sections)}; });}}><ChevronsUpDown size={17}/>Fold all</button><button title="Download this document (images remain in your assets folder)" onClick={()=>download(current.id.replaceAll('/','-'),current.document)}><Download size={17}/></button></div></div>
+          <div className="document-kicker"><span><FileText size={15}/> DOCUMENT</span><div><button title="Fold or unfold all sections" onClick={()=>{const collapse=sections.some(s=>!s.collapsed); change(doc=>{ const walk=items=>items.map(s=>({...s,collapsed:collapse,children:walk(s.children)})); return {...doc,sections:walk(doc.sections)}; });}}><ChevronsUpDown size={17}/>Fold all</button><button title="Export document to PDF" aria-label="Export document to PDF" onClick={()=>documentAction('pdf',current)}>PDF</button><button title="Download this document (images remain in your assets folder)" onClick={()=>download(current.id.replaceAll('/','-'),current.document)}><Download size={17}/></button></div></div>
           <input className="document-title" aria-label="Document title" maxLength="300" value={current.document.title} onChange={e=>change(doc=>({...doc,title:e.target.value || 'Untitled'}))}/>
           <div className="document-meta"><span>{sections.length} sections</span><span>{sections.filter(s=>s.status&&s.status!=='DONE').length} open tasks</span><span className="file-name">{current.id}</span></div>
           <div className="section-list">{current.document.sections.map(s=><Section key={s.id} section={s} depth={0} update={updateSection} change={change} active={setEditor} upload={upload} onError={setError} restructure={restructure} onSave={flush} figureStarts={figureStarts} onNavigate={openDocument}/>)}</div>
@@ -272,14 +288,16 @@ function App() {
       </main>}
     </div>
     <input ref={importPicker} type="file" accept=".borg,application/json" hidden onChange={async e=>{try{const file=e.target.files[0];if(file){if(file.size>12*1024*1024)throw new Error('Document exceeds 12 MB.'); await createDocument(null,JSON.parse(await file.text()));}}catch(err){setError(err.message);}e.target.value='';}}/>
+    {searching&&<SearchDialog api={api} close={()=>setSearching(false)} open={openDocument}/>}
+    {exporting&&<DocumentExport loaded={exporting} close={()=>setExporting(null)}/>}
     {deleting&&<DeleteDocumentDialog entry={deleting} close={()=>setDeleting(null)} remove={permanentlyDelete}/>}
     {menu&&<DocumentMenu menu={menu} close={closeMenu} action={documentAction}/>}
     {taskEditing&&<AgendaTaskDialog task={taskEditing.task} close={()=>setTaskEditing(null)} save={saveAgendaTask}/>}
     {renaming&&<RenameDialog file={renaming} close={()=>setRenaming(null)} save={renameDocument}/>}
-    {importing&&<ImportDialog close={()=>setImporting(false)} upload={upload} create={async doc=>{const result=await createDocument(null,doc);if(!result)throw new Error("Could not save the imported document. See the message in Borg.");}}/>}
+    {importing&&<ImportDialog close={()=>setImporting(false)} upload={upload} importZip={importZip} create={async doc=>{const result=await createDocument(null,doc);if(!result)throw new Error("Could not save the imported document. See the message in Borg.");}}/>}
     {newTitle!==null&&<div className="modal-backdrop" onClick={()=>setNewTitle(null)}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-title" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();createDocument(newTitle.trim()||'Untitled');}}><button type="button" className="modal-close" aria-label="Close" onClick={()=>setNewTitle(null)}><X/></button><div className="eyebrow">A FRESH PAGE</div><h2 id="new-title">What’s on your mind?</h2><label>Document name<input autoFocus placeholder="Projects, daily notes, a new idea…" value={newTitle} maxLength="300" onChange={e=>setNewTitle(e.target.value)}/></label><button className="primary" disabled={busy} type="submit">Create document</button></form></div>}
-    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Add an optional caption to display Figure 1, Figure 2, and so on. Use the alignment icons for text or a selected image. The link button can link to a website or another Borg document. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Back up the whole folder to include images. Downloads contain the document only; importing assumes its assets are already in this folder.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
-  </div></CodeApiContext.Provider>;
+    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Add an optional caption to display Figure 1, Figure 2, and so on. Use the alignment icons for text or a selected image. Use the colour and highlighter icons on selected text. Insert tables and LaTeX equations from the toolbar. The link button can link to a website, document, section, figure, table, or equation. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Download library ZIP includes active documents, images, order, and pins for moving between computers. Import that ZIP on the other laptop. Trash, version history, and code runtime settings stay on this computer. Export a PDF from the document header or its menu; folded sections are included. Individual .borg downloads contain the document only.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
+  </div></ReferenceContext.Provider></CodeApiContext.Provider>;
 }
 
 function Section({section:s,depth,update,change,active,upload,onError,restructure,onSave,figureStarts,onNavigate}) {

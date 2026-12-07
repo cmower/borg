@@ -64,11 +64,18 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 - In that panel, move a section up/down, nest/unnest it, or delete it. The immediate undo button restores a section operation until the next edit. Text editing has its own undo/redo history.
 - Format text with the toolbar: bold, italic, underline, strike, headings, numbered/bullet lists, quotes, code, links, and dividers. Markdown typing shortcuts work too.
 - Paste screenshots or images copied with a website's **Copy image** command. Or use the image button and file drag-and-drop. Select an image to expose its four corner handles, numeric width, and an optional caption. Captions render as **Figure N: caption** and are numbered in document order, including folded sections; images without captions are not numbered. The left/centre/right icons align the selected image, or selected text. Existing image alternative text remains available for accessibility; captions are used as the accessible description when present. PNG, JPEG, GIF, and WebP up to 12 MB are supported. The original image is retained; resizing changes its displayed width only.
-- Links appear blue and underlined. Click a website link to open a new tab. The link dialog accepts addresses such as `google.com` and can also select another Borg document; those links open inside Borg and use stable filenames so renaming a document does not break them. Paste a Borg `/#document=...` URL to open a particular document in a new tab.
+- Links appear blue and underlined. Click a website link to open a new tab. The link dialog accepts addresses such as `google.com`, or a Borg document and a target inside it: section, figure, table, or equation. Clicking a reference expands its section and ancestors, scrolls to it, and briefly highlights the destination. Targets have stable IDs; renaming documents and reordering sections or blocks preserves links. Captioned figures, tables, and equations are numbered in document order, including folded content. Link text remains editable. Borg URLs support `document`, `section`, and `target` parameters.
 - `Ctrl/Cmd+B`, `I`, `U`: formatting. `Ctrl/Cmd+K`: link. `Ctrl/Cmd+S`: save now. `Ctrl/Cmd+Z`: undo text.
-- Search across document text and titles. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document, select several tasks (or Select all) and Mark done, or reopen selected completed tasks. Select all applies to the visible filtered tasks; changing a filter clears the selection. Click the dates/details button to edit a task directly in the agenda. Batch changes save once per document; conflicts are reported and unsuccessful selections are retained.
+- **Find anything…** opens a floating search window with document names, section paths, and highlighted snippets from text, tags, code, captions, equations, and table cells. Choose a result to expand and open its section; arrow keys and Enter also work. The sidebar stays in its chosen order. Agenda, Review, and Trash have a separate text filter. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document, select several tasks (or Select all) and Mark done, or reopen selected completed tasks. Select all applies to the visible filtered tasks; changing a filter clears the selection. Click the dates/details button to edit a task directly in the agenda. Batch changes save once per document; conflicts are reported and unsuccessful selections are retained.
 
 Agenda dates use the computer's local calendar date. Missed deadlines always have their own section; missed scheduled dates appear separately as Scheduled earlier. Tasks due or scheduled today appear under Today; otherwise the earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; the agenda distinguishes these from missed scheduled dates. Soft red identifies missed deadlines, blue identifies today, and amber identifies dates coming up within the seven-day view. Text labels accompany the colours.
+
+## Colours, tables, equations, and document PDFs
+
+- Select text, then use **Text colour** or **Highlight colour**. Choose a swatch or a custom colour; Default text colour and Remove highlight clear the formatting. Both are saved with the document and included in PDFs.
+- **Insert table** chooses rows, columns, a header row, and an optional caption. Click in a cell and reopen **Table options** to add/remove rows or columns, toggle the header, merge/split selected cells, change the caption, or delete the table. Tab advances through cells and adds a row at the end.
+- **Insert equation** adds a LaTeX block directly in the document. Write its source above a live preview, optionally add a caption, then click outside (or press Escape / Ctrl+Enter) to finish. Click the rendered equation to edit again. Equations blend into the document without a box; only the editing view has a source panel. Changes save as you type, including unfinished source. Invalid LaTeX shows a readable error and remains editable. Use KaTeX-supported math without surrounding dollar signs; arbitrary TeX packages, document preambles, and commands requiring trusted HTML are not supported. KaTeX and its fonts are bundled for offline use.
+- **PDF** in the document header, or **Export PDF…** in its menu, opens a print preview containing all sections, including folded ones. Choose **Print / Save as PDF**, then **Save as PDF** in the browser. Colours, images, captions, tables, equations, tasks, and code are included. Printing never changes the document's fold state. Browser headers/footers can be disabled in the print dialog.
 
 ## Review and PDF reports
 
@@ -106,7 +113,7 @@ Highlighting uses [Tiptap CodeBlockLowlight](https://tiptap.dev/docs/editor/exte
 
 ## Importing old Org files
 
-Click **Import files** in the sidebar. Select one or more `.org` files. If they link images, either select those image files too or use the folder picker to select the old Org folder with its images. The import runs locally; no files are sent to an online service. Imported documents receive new filenames, so repeat imports create copies.
+Click **Import files** in the sidebar. Select `.org`, `.borg`, or `.zip` files. ZIPs can contain nested folders of documents and images. If they link images, either select those image files too or use the folder picker to select the old Org folder with its images. The import runs locally; no files are sent to an online service. Imported documents receive new filenames, so repeat imports create copies.
 
 The importer converts:
 
@@ -114,17 +121,20 @@ The importer converts:
 - `[#A]`/`[#B]`/`[#C]` priorities, `SCHEDULED` and `DEADLINE` calendar dates;
 - common inline emphasis, code, web/mail links, paragraphs, nested bullet/numbered lists;
 - checkbox list markers (preserved as checkbox characters), source/example/quote blocks;
-- local images supplied during import (deduplicated into Borg's assets folder).
+- local images supplied during import (deduplicated into Borg's assets folder);
+- editable pipe tables, header separators, table captions, and display equations delimited on separate lines by `\[` / `\]` or `$`.
 
 The completion report calls out limitations:
 
-- Tables become monospaced text. Property drawers, clock/log entries, and unsupported directives remain visible as text.
+- Property drawers, clock/log entries, and unsupported directives remain visible as text.
 - Time-of-day and recurrence syntax are preserved in the text but **do not create timed or repeating tasks**.
 - Custom task states map to TODO or DONE; NEXT and WAITING are retained. Unsupported priorities map to B.
 - File/ID links remain text. Remote images are not fetched. Missing or ambiguous image references are shown as placeholders and reported. Choose the associated files to import images.
-- This is a practical Org subset, not a complete Org parser. Nested emphasis, LaTeX, Babel execution, dynamic blocks, attachments resolved through Org ID databases, and advanced agenda semantics are not implemented.
+- This is a practical Org subset, not a complete Org parser. Nested emphasis, inline LaTeX and arbitrary LaTeX environments, Babel execution, dynamic blocks, attachments resolved through Org ID databases, and advanced agenda semantics are not implemented.
 
-Original `.org` files are never modified. Keep them until you have reviewed the imported documents. `.borg` imports are supported too; document-only exports/imports expect referenced assets to already be present in the document folder. To move your complete library between machines, copy **the whole `~/borg` folder**, including `assets/`.
+Original `.org` files are never modified. Keep them until you have reviewed the imported documents. `.borg` imports are supported too; document-only exports/imports expect referenced assets to already be present in the document folder. **Download library ZIP** in the sidebar packages active `.borg` documents, images, and document order/pins. Import the ZIP on the other computer. Borg preserves rich content and reference targets, remaps links between imported Borg documents if filenames collide, and never overwrites existing notes. The import report identifies failures per file. Standard unencrypted ZIPs are limited to 64 MB compressed, 256 MB expanded, 12 MB per entry, and 2,000 entries. Unsafe paths and duplicate filenames are rejected.
+
+The portable ZIP excludes Trash, saved version history, and machine-specific runtime settings. To preserve those too, or to move a larger library, copy **the whole `~/borg` folder**, including hidden files and `assets/`. Original Org files are converted to Borg; this is not an Org exporter.
 
 ## Storage and recovery
 

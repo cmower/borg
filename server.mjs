@@ -7,6 +7,8 @@ import { randomBytes } from 'node:crypto';
 import { Store } from './lib/store.mjs';
 import { newDocument } from './lib/model.mjs';
 import { CodeRunner } from './lib/code-runner.mjs';
+import { exportArchive, importArchive, archiveLimits } from './lib/archive.mjs';
+import { searchStore } from './lib/search.mjs';
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg') } = {}) {
@@ -24,13 +26,20 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       const url = new URL(req.url, `http://${host}`); const route = url.pathname;
       const readBody = async (limit = 12 * 1024 * 1024) => {
         let size = 0; const chunks = [];
-        for await (const chunk of req) { size += chunk.length; if (size > limit) throw Object.assign(new Error('File is too large (12 MB maximum).'), { status: 413 }); chunks.push(chunk); }
+        for await (const chunk of req) { size += chunk.length; if (size > limit) throw Object.assign(new Error(`File is too large (${Math.round(limit / 1024 / 1024)} MB maximum).`), { status: 413 }); chunks.push(chunk); }
         return Buffer.concat(chunks);
       };
       if (req.method !== 'GET' && req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
       if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid });
       if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: '0.1.0' });
       if (route === '/api/documents' && req.method === 'GET') return send(200, await store.list());
+      if (route === '/api/search' && req.method === 'GET') return send(200, await searchStore(store, (url.searchParams.get('q') || '').slice(0, 200)));
+      if (route === '/api/library.zip' && req.method === 'GET') {
+        if (req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
+        const bytes = await store.serial(() => exportArchive(store));
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="borg-library.zip"', 'Cache-Control': 'no-store' }); return res.end(bytes);
+      }
+      if (route === '/api/import/zip' && req.method === 'POST') return send(200, await importArchive(store, await readBody(archiveLimits.upload)));
       if (route === '/api/workspace' && req.method === 'PUT') {const body=JSON.parse((await readBody()).toString());return send(200,await store.saveWorkspace(body.workspace,body.revision));}
       if (route.startsWith('/api/code/')) {
         if(req.headers['x-borg-token']!==token)return send(403,{error:'Reload Borg to reconnect securely.'});

@@ -4,20 +4,25 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
+import { TextStyle, Color } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
+import { ColourPicker } from './colour-picker';
+import { ReferenceContext, ReferenceAnchors, Equation, tableExtensions, TableDialog } from './rich-blocks';
 import { LinkDialog } from './link-dialog';
-import { linkedDocument } from '../lib/links.mjs';
+import { linkedTarget } from '../lib/links.mjs';
 import { BorgCodeBlock } from './code-block';
-import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight, Palette, Highlighter, Table2, Sigma } from 'lucide-react';
 
 const FigureOffsetContext = createContext(0);
 function ImageView({ node, updateAttributes, selected, editor, getPos }) {
+  const references = useContext(ReferenceContext);
   const offset=useContext(FigureOffsetContext);
   const [,redraw]=useState(0);
   useEffect(()=>{const changed=()=>redraw(n=>n+1);editor.on('transaction',changed);return ()=>editor.off('transaction',changed);},[editor]);
   const caption=typeof node.attrs.caption==='string'?node.attrs.caption.trim():'';
   const position=getPos();let preceding=0;
   editor.state.doc.descendants((item,pos)=>{if(pos<position&&item.type.name==='image'&&typeof item.attrs.caption==='string'&&item.attrs.caption.trim())preceding++;});
-  const figureNumber=offset+preceding+1;
+  const figureNumber=references[node.attrs.referenceId]?.number || offset+preceding+1;
   const [width, setWidth] = useState(null); const frame = useRef(); const cleanup = useRef(null);
   useEffect(() => () => cleanup.current?.(), []);
   function start(event, corner) {
@@ -30,7 +35,7 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }) {
     cleanup.current = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
   }
-  return <NodeViewWrapper className={'image-node align-' + (node.attrs.align || 'left') + ' ' + (selected ? 'selected' : '')}>
+  return <NodeViewWrapper id={'reference-'+node.attrs.referenceId} className={'image-node align-' + (node.attrs.align || 'left') + ' ' + (selected ? 'selected' : '')}>
     <figure className="image-figure" style={{width:width||node.attrs.width||480}} contentEditable={false}><span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
       <img src={node.attrs.src} alt={caption || node.attrs.alt || ''} draggable="false"/>
       {['nw','ne','sw','se'].map(c => <button key={c} type="button" className={'resize-handle ' + c} aria-label={`Resize image ${c} corner`} onPointerDown={e => start(e,c)}/>)}
@@ -52,13 +57,13 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
       handleClick(view, pos, event) {
-        const anchor=event.target.closest?.('a');const id=linkedDocument(anchor?.getAttribute('href'));
-        if(id){event.preventDefault();latest.current.onNavigate?.(id);return true;}return false;
+        const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('href'));
+        if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;
       },
       handlePaste(view, event) {
         const files = [...(event.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
@@ -81,8 +86,9 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
   return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/></FigureOffsetContext.Provider>;
 }
 
-export function Toolbar({ editor, upload, onError, documents=[] }) {
+export function Toolbar({ editor, upload, onError, documents=[], loadDocument }) {
   const [, redraw] = useState(0); const picker = useRef(); const [linkEditor,setLinkEditor]=useState(null);
+  const [colourPicker,setColourPicker]=useState(null),[tableEditor,setTableEditor]=useState(null);
   useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
   const ready = editor && !editor.isDestroyed;
   const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
@@ -91,12 +97,18 @@ export function Toolbar({ editor, upload, onError, documents=[] }) {
   return <><div className="toolbar" role="toolbar" aria-label="Text formatting">
     <select aria-label="Text style" disabled={!ready} value={ready && editor.isActive('heading') ? 'h'+editor.getAttributes('heading').level : 'p'} onChange={e => e.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({level:Number(e.target.value.slice(1))}).run()}><option value="p">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option></select><span className="divider"/>
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
+    {[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
     {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
     {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
+    <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>
+    <button aria-label="Insert equation" title="Insert LaTeX equation" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>editor.chain().focus().insertContent({type:'equation',attrs:{latex:'',caption:'',referenceId:crypto.randomUUID()}}).run()}><Sigma size={18}/></button>
     {action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
     <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={async e=>{ const target = editor; for (const file of e.target.files) { try { const src = await upload(file); if (!target.isDestroyed) target.chain().focus().setImage({src,alt:file.name,width:480}).run(); } catch(err) { onError(err.message); } } e.target.value=''; }}/>
     <span className="toolbar-hint">Make room for your ideas.</span>
-  </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} close={()=>setLinkEditor(null)}/>}</>;
+  </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} loadDocument={loadDocument} close={()=>setLinkEditor(null)}/>}
+  {colourPicker&&!colourPicker.editor.isDestroyed&&<ColourPicker {...colourPicker} close={()=>setColourPicker(null)}/>}
+  {tableEditor&&!tableEditor.isDestroyed&&<TableDialog editor={tableEditor} close={()=>setTableEditor(null)}/>}
+  </>;
 }
