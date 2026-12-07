@@ -21,7 +21,8 @@ function RichBody({ node, refs, documentId }) {
     return text;
   },node.text);
   if(node.type==='image')return <figure id={'reference-'+attrs.referenceId} className={'print-figure align-'+(attrs.align||'left')} style={{width:attrs.width||480}}><img src={attrs.src} alt={attrs.caption||attrs.alt||''}/>{attrs.caption?.trim()&&<figcaption>Figure {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
-  if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div>{attrs.caption&&<figcaption>Equation {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
+  if(node.type==='inlineEquation')return <span id={'reference-'+attrs.referenceId} className="print-inline-equation"><MathPreview latex={attrs.latex} display={false}/></span>;
+  if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div></figure>;
   if(node.type==='table')return <figure id={'reference-'+attrs.referenceId} className="print-table"><table><tbody>{children}</tbody></table><figcaption>Table {refs[attrs.referenceId]?.number}{attrs.caption?': '+attrs.caption:''}</figcaption></figure>;
   if(node.type==='tableRow')return <tr>{children}</tr>;
   if(['tableCell','tableHeader'].includes(node.type))return React.createElement(node.type==='tableHeader'?'th':'td',{colSpan:attrs.colspan||1,rowSpan:attrs.rowspan||1},children);

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2, MoreHorizontal, GripVertical, Pin, Tags, BarChart3 } from 'lucide-react';
+import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2, MoreHorizontal, GripVertical, Pin, Tags, BarChart3, FolderPlus } from 'lucide-react';
 import { RichEditor, Toolbar } from './editor';
 import { ImportDialog } from './importer';
 import { DocumentMenu, RenameDialog, TrashView, DeleteDocumentDialog } from './document-menu';
+import { FolderLibrary, FolderDialog, MoveDocumentDialog } from './folders';
+import { validateFolders } from '../lib/folders.mjs';
 import { figureOffsets } from '../lib/figures.mjs';
 import { AgendaTaskDialog } from './agenda-task-dialog';
 import { taskTone, groupTasks } from '../lib/agenda.mjs';
@@ -15,6 +17,7 @@ import { completionDates } from '../lib/review.mjs';
 import { referenceMap, referenceTargets } from '../lib/references.mjs';
 import { ReferenceContext } from './rich-blocks';
 import { SearchDialog } from './search-dialog';
+import { LinkPreview } from './link-preview';
 import { DocumentExport } from './document-export';
 import './styles.css';
 import './rich-content.css';
@@ -40,6 +43,7 @@ function App() {
   const [taskEditing,setTaskEditing]=useState(null);
   const [searching,setSearching]=useState(false),[exporting,setExporting]=useState(null);
   const [workspace,setWorkspace]=useState({order:[],pinned:[],revision:null}),[dragging,setDragging]=useState(null),[dropTarget,setDropTarget]=useState(null),[tagFilter,setTagFilter]=useState([]),[deleting,setDeleting]=useState(null);
+  const [folderEditing,setFolderEditing]=useState(null),[movingFile,setMovingFile]=useState(null);
   const actionLock=useRef(false);
   const state = useRef(null), dirty = useRef(false), generation = useRef(0), pending = useRef(null), timer = useRef(), configRef = useRef(), importPicker = useRef();
   configRef.current = config;
@@ -155,24 +159,38 @@ function App() {
       moved=true;setDragging(file.id);
       const list=document.querySelector('.file-list'),bounds=list.getBoundingClientRect();
       if(e.clientY<bounds.top+20)list.scrollTop-=12;else if(e.clientY>bounds.bottom-20)list.scrollTop+=12;
-      const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-document-id]');
-      if(row&&row.dataset.documentId!==file.id){const box=row.getBoundingClientRect();target={id:row.dataset.documentId,side:e.clientY>box.top+box.height/2?'after':'before'};}else target=null;
+      const row=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-folder-id],[data-document-id]');
+      if(row?.hasAttribute('data-folder-id'))target={folderId:row.dataset.folderId};
+      else if(row&&row.dataset.documentId!==file.id){const box=row.getBoundingClientRect();target={id:row.dataset.documentId,side:e.clientY>box.top+box.height/2?'after':'before'};}else target=null;
       setDropTarget(target);
     };
-    const finish=()=>{cleanup();if(moved&&target)moveDocument(file.id,target.id,target.side==='after');};
+    const finish=()=>{cleanup();if(moved&&target){if(target.folderId!==undefined)moveToFolder(file.id,target.folderId).catch(e=>setError(e.message));else moveDocument(file.id,target.id,target.side==='after');}};
     const cleanup=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',finish);window.removeEventListener('pointercancel',cleanup);window.removeEventListener('blur',cleanup);setDragging(null);setDropTarget(null);};
     event.currentTarget.setPointerCapture(event.pointerId);
     window.addEventListener('pointermove',move);window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',cleanup);window.addEventListener('blur',cleanup);
   }
-  async function saveArrangement(next){
-    if(actionLock.current)return;actionLock.current=true;setBusy(true);
+  async function saveArrangement(next,raise=false){
+    if(actionLock.current){if(raise)throw new Error('Please wait for the current action.');return;}actionLock.current=true;setBusy(true);
     try{const saved=await api('/api/workspace',{method:'PUT',body:JSON.stringify({workspace:next,revision:workspace.revision})});setWorkspace(saved);setLibrary(items=>arrangeDocuments(items,saved));}
-    catch(e){setError(e.message);await refresh();}finally{actionLock.current=false;setBusy(false);}
+    catch(e){setError(e.message);await refresh();if(raise)throw e;}finally{actionLock.current=false;setBusy(false);}
   }
   async function moveDocument(moving,target,after=false){
     const from=library.find(d=>d.id===moving),to=library.find(d=>d.id===target);if(!from||!to||from.id===to.id)return;
     const pinned=new Set(workspace.pinned);if(to.pinned)pinned.add(moving);else pinned.delete(moving);
-    await saveArrangement({...workspace,order:reorderDocuments(library,moving,target,after),pinned:[...pinned]});
+    const documentFolders={...(workspace.documentFolders||{})},folder=workspace.documentFolders?.[target];if(folder)documentFolders[moving]=folder;else delete documentFolders[moving];
+    await saveArrangement({...workspace,order:reorderDocuments(library,moving,target,after),pinned:[...pinned],documentFolders});
+  }
+  async function saveFolder(folder){
+    const folders=[...(workspace.folders||[]).filter(f=>f.id!==folder.id),folder],next={...workspace,folders};validateFolders(next);await saveArrangement(next,true);
+  }
+  async function removeFolder(id){
+    if((workspace.folders||[]).some(f=>f.parentId===id)||Object.values(workspace.documentFolders||{}).includes(id))throw new Error('Move this folder’s contents first.');
+    await saveArrangement({...workspace,folders:(workspace.folders||[]).filter(f=>f.id!==id)},true);
+  }
+  async function moveToFolder(id,folder){
+    if(folder&&!(workspace.folders||[]).some(f=>f.id===folder))throw new Error('This folder no longer exists.');
+    const documentFolders={...(workspace.documentFolders||{})};if(folder)documentFolders[id]=folder;else delete documentFolders[id];
+    await saveArrangement({...workspace,documentFolders},true);
   }
   async function permanentlyDelete(entry){
     if(actionLock.current)throw new Error('Please wait for the current action.');actionLock.current=true;setBusy(true);
@@ -182,8 +200,9 @@ function App() {
   async function documentAction(action,file){
     closeMenu(false);
     if(action==='open'){await openDocument(file.id);return;}
+    if(action==='folder'){setMovingFile(file);return;}
     if(action==='pin'){const pins=new Set(workspace.pinned);if(pins.has(file.id))pins.delete(file.id);else pins.add(file.id);await saveArrangement({...workspace,pinned:[...pins]});return;}
-    if(action==='up'||action==='down'){const group=library.filter(d=>!!d.pinned===!!file.pinned),index=group.findIndex(d=>d.id===file.id),target=group[index+(action==='up'?-1:1)];if(target)await moveDocument(file.id,target.id,action==='down');return;}
+    if(action==='up'||action==='down'){const group=library.filter(d=>!!d.pinned===!!file.pinned&&(workspace.documentFolders?.[d.id]||'')===(workspace.documentFolders?.[file.id]||'')),index=group.findIndex(d=>d.id===file.id),target=group[index+(action==='up'?-1:1)];if(target)await moveDocument(file.id,target.id,action==='down');return;}
     if(action==='rename'){setRenaming({...file,title:state.current?.id===file.id?state.current.document.title:file.title});return;}
     if(actionLock.current)return;actionLock.current=true;setBusy(true);
     try{
@@ -244,20 +263,21 @@ function App() {
   const visibleTasks=tasks.filter(t=>(scope==='done'?t.status==='DONE':t.status!=='DONE') && (taskFilter==='all'||t.priority===taskFilter) && matchesTags(t,tagFilter) && (!query||[t.title,t.fileTitle,...t.tags].join(' ').toLowerCase().includes(query.toLowerCase())) && (scope==='today'?taskDate(t)&&taskDate(t)<=today:scope==='week'?taskDate(t)&&taskDate(t)<=weekEnd:scope==='unscheduled'?!taskDate(t):true)).sort((a,b)=>(taskDate(a)||'9999').localeCompare(taskDate(b)||'9999')||(a.priority||'Z').localeCompare(b.priority||'Z'));
   const groups=groupTasks(visibleTasks,today);
   const groupLabel=label=>/^\d{4}-\d{2}-\d{2}$/.test(label)?new Date(label+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}):label;
-  const visibleFiles=library;
+  function renderFile(file,prefix=''){return (
+        <div key={prefix+file.id} data-document-id={file.id} className={'file-row '+(current?.id===file.id&&view==='documents'?'selected ':'')+(dragging===file.id?'dragging ':'')+(dropTarget?.id===file.id?'drop-'+dropTarget.side:'')} onContextMenu={e=>showMenu(e,file,true)} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))showMenu(e,file);}}>
+          <button className="document-grip" aria-label={'Drag to reorder '+file.title} title="Drag to reorder; use the menu to move with the keyboard" onPointerDown={e=>startDocumentDrag(e,file)}><GripVertical size={15}/></button>
+          <button className="file" disabled={busy} onClick={()=>openDocument(file.id)}>{file.pinned?<Pin size={16}/>:<FileText size={17}/>}<span>{file.title}</span>{file.tasks.filter(t=>t.status!=='DONE').length>0&&<small>{file.tasks.filter(t=>t.status!=='DONE').length}</small>}</button><button className="file-menu-button" aria-label={'Actions for '+file.title} aria-haspopup="menu" aria-expanded={menu?.file.id===file.id} disabled={busy} onClick={e=>showMenu(e,file)}><MoreHorizontal size={18}/></button>
+        </div>
+  );}
+
   return <CodeApiContext.Provider value={api}><ReferenceContext.Provider value={current?referenceMap(current.document):{}}><div className={'app '+(!sidebar?'sidebar-hidden':'')}>
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('documents');}}><img src="/borg.svg" alt="Borg cyborg head"/><span>borg<span className="brand-dot">.</span><small>BROWSER ORG</small></span></a>
       <div className="workspace-label">VIEWER <span>LOCAL</span></div>
       <nav className="main-nav"><button className={view==='documents'?'active':''} onClick={()=>setView('documents')}><BookOpen size={19}/>Document</button><button className={view==='agenda'?'active':''} onClick={async()=>{try{await flush();setView('agenda');setQuery('');}catch{}}}><CalendarDays size={19}/>Agenda<span>{allOpen.length}</span></button><button className={view==='review'?'active':''} onClick={async()=>{try{await flush();await refresh();setView('review');setQuery('');}catch(e){setError(e.message);}}}><BarChart3 size={19}/>Review</button></nav>
       <button className="search search-launcher" aria-label="Search documents" onClick={showSearch}><Search size={17}/><span>Find anything…</span></button>
-      <div className="file-heading"><span>DOCUMENTS</span><button aria-label="New document" title="New document" onClick={()=>setNewTitle('')}><Plus size={18}/></button></div>
-      <div className="file-list">{visibleFiles.map((file,index)=><React.Fragment key={file.id}>
-        {visibleFiles.some(d=>d.pinned)&&(index===0||visibleFiles[index-1].pinned!==file.pinned)&&<div className="file-group-label">{file.pinned?<><Pin size={12}/>Pinned</>:'Other documents'}</div>}
-        <div data-document-id={file.id} className={'file-row '+(current?.id===file.id&&view==='documents'?'selected ':'')+(dragging===file.id?'dragging ':'')+(dropTarget?.id===file.id?'drop-'+dropTarget.side:'')} onContextMenu={e=>showMenu(e,file,true)} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))showMenu(e,file);}}>
-          <button className="document-grip" aria-label={'Drag to reorder '+file.title} title="Drag to reorder; use the menu to move with the keyboard" onPointerDown={e=>startDocumentDrag(e,file)}><GripVertical size={15}/></button>
-          <button className="file" disabled={busy} onClick={()=>openDocument(file.id)}>{file.pinned?<Pin size={16}/>:<FileText size={17}/>}<span>{file.title}</span>{file.tasks.filter(t=>t.status!=='DONE').length>0&&<small>{file.tasks.filter(t=>t.status!=='DONE').length}</small>}</button><button className="file-menu-button" aria-label={'Actions for '+file.title} aria-haspopup="menu" aria-expanded={menu?.file.id===file.id} disabled={busy} onClick={e=>showMenu(e,file)}><MoreHorizontal size={18}/></button>
-        </div></React.Fragment>)}{!visibleFiles.length&&<p className="small muted">{query?'No matching documents.':'No documents yet.'}</p>}</div>
+      <div className="file-heading"><span>DOCUMENTS</span><div><button disabled={busy} aria-label="New folder" title="New folder" onClick={()=>setFolderEditing({parentId:''})}><FolderPlus size={17}/></button><button aria-label="New document" title="New document" onClick={()=>setNewTitle('')}><Plus size={18}/></button></div></div>
+      <FolderLibrary documents={library} workspace={workspace} storageKey={'borg-folders:'+(config?.root||'')} renderFile={renderFile} createFolder={parentId=>setFolderEditing({parentId})} editFolder={folder=>setFolderEditing({folder})} dropTarget={dropTarget} busy={busy}/>
       <div className="sidebar-bottom"><div className="local-folder"><FolderOpen size={18}/><div><strong>On your computer</strong><span title={config?.root}>{config?.root || 'Connecting…'}</span></div></div><button onClick={()=>setHelp(true)}><HelpCircle size={17}/>A little help</button><button onClick={()=>setImporting(true)}><Upload size={17}/>Import files</button><button disabled={busy} onClick={downloadLibrary}><Download size={17}/>Download library ZIP</button><button className={view==='trash'?'trash-link active':'trash-link'} onClick={showTrash}><Trash2 size={17}/>Trash</button></div>
     </aside>
     <div className="main-shell">
@@ -267,7 +287,7 @@ function App() {
       {notice&&<div className="notice-banner" role="status"><span>{notice.message}</span>{notice.trashId&&<button disabled={busy} onClick={()=>restoreDocument(notice.trashId)}>Undo</button>}<button aria-label="Dismiss notification" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
       {view!=='documents'&&<label className="view-search"><Search size={16}/><input placeholder="Filter this view…" aria-label="Filter current view" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear filter" onClick={()=>setQuery('')}><X size={14}/></button>}</label>}
       {view==='review'?<Review tasks={tasks} library={library} query={query} onOpen={openDocument} onEdit={editAgendaTask} busy={busy}/>:view==='trash'?<TrashView entries={trash} errors={trashErrors} restore={restoreDocument} remove={setDeleting} busy={busy} loading={trashLoading} query={query}/>:view==='documents' ? <>
-        <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library} loadDocument={loadLinkDocument}/>
+        <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library} workspace={workspace} loadDocument={loadLinkDocument}/>
         {current?<div className="document-layout"><main className="document" inert={busy?true:undefined} key={current.id+':'+epoch}>
           <div className="document-kicker"><span><FileText size={15}/> DOCUMENT</span><div><button title="Fold or unfold all sections" onClick={()=>{const collapse=sections.some(s=>!s.collapsed); change(doc=>{ const walk=items=>items.map(s=>({...s,collapsed:collapse,children:walk(s.children)})); return {...doc,sections:walk(doc.sections)}; });}}><ChevronsUpDown size={17}/>Fold all</button><button title="Export document to PDF" aria-label="Export document to PDF" onClick={()=>documentAction('pdf',current)}>PDF</button><button title="Download this document (images remain in your assets folder)" onClick={()=>download(current.id.replaceAll('/','-'),current.document)}><Download size={17}/></button></div></div>
           <input className="document-title" aria-label="Document title" maxLength="300" value={current.document.title} onChange={e=>change(doc=>({...doc,title:e.target.value || 'Untitled'}))}/>
@@ -293,10 +313,13 @@ function App() {
     {deleting&&<DeleteDocumentDialog entry={deleting} close={()=>setDeleting(null)} remove={permanentlyDelete}/>}
     {menu&&<DocumentMenu menu={menu} close={closeMenu} action={documentAction}/>}
     {taskEditing&&<AgendaTaskDialog task={taskEditing.task} close={()=>setTaskEditing(null)} save={saveAgendaTask}/>}
+    <LinkPreview loadDocument={loadLinkDocument} onNavigate={openDocument}/>
+    {folderEditing&&<FolderDialog {...folderEditing} folders={workspace.folders||[]} close={()=>setFolderEditing(null)} save={saveFolder} remove={removeFolder} canRemove={!!folderEditing.folder&&!(workspace.folders||[]).some(f=>f.parentId===folderEditing.folder.id)&&!Object.values(workspace.documentFolders||{}).includes(folderEditing.folder.id)}/>}
+    {movingFile&&<MoveDocumentDialog file={movingFile} workspace={workspace} close={()=>setMovingFile(null)} save={moveToFolder}/>}
     {renaming&&<RenameDialog file={renaming} close={()=>setRenaming(null)} save={renameDocument}/>}
     {importing&&<ImportDialog close={()=>setImporting(false)} upload={upload} importZip={importZip} create={async doc=>{const result=await createDocument(null,doc);if(!result)throw new Error("Could not save the imported document. See the message in Borg.");}}/>}
     {newTitle!==null&&<div className="modal-backdrop" onClick={()=>setNewTitle(null)}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-title" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();createDocument(newTitle.trim()||'Untitled');}}><button type="button" className="modal-close" aria-label="Close" onClick={()=>setNewTitle(null)}><X/></button><div className="eyebrow">A FRESH PAGE</div><h2 id="new-title">What’s on your mind?</h2><label>Document name<input autoFocus placeholder="Projects, daily notes, a new idea…" value={newTitle} maxLength="300" onChange={e=>setNewTitle(e.target.value)}/></label><button className="primary" disabled={busy} type="submit">Create document</button></form></div>}
-    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Add an optional caption to display Figure 1, Figure 2, and so on. Use the alignment icons for text or a selected image. Use the colour and highlighter icons on selected text. Insert tables and LaTeX equations from the toolbar. The link button can link to a website, document, section, figure, table, or equation. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Download library ZIP includes active documents, images, order, and pins for moving between computers. Import that ZIP on the other laptop. Trash, version history, and code runtime settings stay on this computer. Export a PDF from the document header or its menu; folded sections are included. Individual .borg downloads contain the document only.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
+    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Add an optional caption to display Figure 1, Figure 2, and so on. Use the alignment icons for text or a selected image. Use the colour and highlighter icons on selected text. Insert tables and LaTeX equations from the toolbar. The link button can link to a website, document, section, figure, table, or equation. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Create nested folders with the folder button beside DOCUMENTS. Drag documents into folders, or use Move to folder in a document’s menu. Download library ZIP includes active documents, images, folders, order, and pins for moving between computers. Import that ZIP on the other laptop. Trash, version history, and code runtime settings stay on this computer. Export a PDF from the document header or its menu; folded sections are included. Individual .borg downloads contain the document only.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
   </div></ReferenceContext.Provider></CodeApiContext.Provider>;
 }
 

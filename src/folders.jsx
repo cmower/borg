@@ -1,0 +1,45 @@
+import React, {useEffect,useState} from 'react';
+import {ChevronRight,ChevronDown,Folder,FolderOpen,FolderPlus,Pencil,Pin,X} from 'lucide-react';
+import {folderChoices,libraryTree} from '../lib/folders.mjs';
+
+export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,dropTarget,busy}) {
+  const [collapsed,setCollapsed]=useState(new Set());
+  useEffect(()=>{try{setCollapsed(new Set(JSON.parse(localStorage.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
+  function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{localStorage.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
+  const root=libraryTree(documents,workspace),pinned=documents.filter(d=>d.pinned);
+  function branch(folder){const open=!collapsed.has(folder.id);return <div className="library-folder" key={folder.id}>
+    <div data-folder-id={folder.id} className={'folder-row '+(dropTarget?.folderId===folder.id?'folder-drop':'')}>
+      <button className="folder-toggle" aria-label={(open?'Collapse folder ':'Expand folder ')+folder.name} aria-expanded={open} title={folder.name} onClick={()=>toggle(folder.id)}>{open?<ChevronDown size={13}/>:<ChevronRight size={13}/>} {open?<FolderOpen size={16}/>:<Folder size={16}/>}<span>{folder.name}</span></button>
+      <button className="folder-action" disabled={busy} title="New subfolder" aria-label={'New subfolder in '+folder.name} onClick={()=>createFolder(folder.id)}><FolderPlus size={14}/></button>
+      <button className="folder-action" disabled={busy} title="Rename or move folder" aria-label={'Edit folder '+folder.name} onClick={()=>editFolder(folder)}><Pencil size={13}/></button>
+    </div>
+    {open&&<div className="folder-children">{folder.folders.map(branch)}{folder.documents.map(file=>renderFile(file))}{!folder.folders.length&&!folder.documents.length&&<span className="folder-empty">Drop documents here</span>}</div>}
+  </div>;}
+  return <div className="file-list">
+    {pinned.length>0&&<><div className="file-group-label"><Pin size={12}/>Pinned</div>{pinned.map(file=>renderFile(file,'pin-'))}</>}
+    {(root.folders.length>0||pinned.length>0)&&<div data-folder-id="" className={'file-group-label root-folder-drop '+(dropTarget?.folderId===''?'folder-drop':'')}>All documents</div>}
+    {root.folders.map(branch)}{root.documents.filter(d=>!d.pinned).map(file=>renderFile(file))}
+    {!documents.length&&!root.folders.length&&<p className="small muted">No documents yet.</p>}
+  </div>;
+}
+
+export function FolderDialog({folder,parentId='',folders,close,save,remove,canRemove=false}) {
+  const [name,setName]=useState(folder?.name||''),[parent,setParent]=useState(folder?.parentId||parentId),[saving,setSaving]=useState(false),[error,setError]=useState('');
+  async function submit(e){e.preventDefault();setSaving(true);setError('');try{await save({id:folder?.id||crypto.randomUUID(),name:name.trim(),parentId:parent});close();}catch(e){setError(e.message);}finally{setSaving(false);}}
+  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!saving)close();}}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
+    <button className="modal-close" type="button" aria-label="Close folder dialog" disabled={saving} onClick={close}><X/></button><h2 id="folder-dialog-title">{folder?'Edit folder':'New folder'}</h2>
+    <label>Folder name<input autoFocus required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
+    <label>Inside<select aria-label="Parent folder" value={parent} onChange={e=>setParent(e.target.value)}><option value="">All documents</option>{folderChoices(folders,folder?.id).map(f=><option value={f.id} key={f.id}>{f.path}</option>)}</select></label>
+    {error&&<p role="alert" className="dialog-error">{error}</p>}<div className="dialog-actions">{folder&&canRemove&&<button type="button" disabled={saving} onClick={async()=>{setSaving(true);try{await remove(folder.id);close();}catch(e){setError(e.message);}finally{setSaving(false);}}}>Remove empty folder</button>}<button type="button" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving||!name.trim()}>{saving?'Saving…':folder?'Save folder':'Create folder'}</button></div>
+  </form></div>;
+}
+
+export function MoveDocumentDialog({file,workspace,close,save}) {
+  const [folder,setFolder]=useState(workspace.documentFolders?.[file.id]||''),[saving,setSaving]=useState(false),[error,setError]=useState('');
+  async function submit(e){e.preventDefault();setSaving(true);try{await save(file.id,folder);close();}catch(e){setError(e.message);}finally{setSaving(false);}}
+  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!saving)close();}}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="move-document-title" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
+    <button type="button" className="modal-close" aria-label="Close move dialog" disabled={saving} onClick={close}><X/></button><h2 id="move-document-title">Move document</h2><p>{file.title}</p>
+    <label>Folder<select autoFocus aria-label="Destination folder" value={folder} onChange={e=>setFolder(e.target.value)}><option value="">All documents</option>{folderChoices(workspace.folders||[]).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}</select></label>
+    {error&&<p role="alert" className="dialog-error">{error}</p>}<div className="dialog-actions"><button type="button" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving?'Moving…':'Move document'}</button></div>
+  </form></div>;
+}

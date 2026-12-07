@@ -7,7 +7,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import { ColourPicker } from './colour-picker';
-import { ReferenceContext, ReferenceAnchors, Equation, tableExtensions, TableDialog } from './rich-blocks';
+import { ReferenceContext, ReferenceAnchors, Equation, InlineEquation, tableExtensions, TableDialog } from './rich-blocks';
 import { LinkDialog } from './link-dialog';
 import { linkedTarget } from '../lib/links.mjs';
 import { BorgCodeBlock } from './code-block';
@@ -57,7 +57,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
@@ -86,7 +86,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
   return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/></FigureOffsetContext.Provider>;
 }
 
-export function Toolbar({ editor, upload, onError, documents=[], loadDocument }) {
+export function Toolbar({ editor, upload, onError, documents=[], workspace={}, loadDocument }) {
   const [, redraw] = useState(0); const picker = useRef(); const [linkEditor,setLinkEditor]=useState(null);
   const [colourPicker,setColourPicker]=useState(null),[tableEditor,setTableEditor]=useState(null);
   useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
@@ -103,11 +103,11 @@ export function Toolbar({ editor, upload, onError, documents=[], loadDocument })
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
     <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>
-    <button aria-label="Insert equation" title="Insert LaTeX equation" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>editor.chain().focus().insertContent({type:'equation',attrs:{latex:'',caption:'',referenceId:crypto.randomUUID()}}).run()}><Sigma size={18}/></button>
+    <button aria-label="Insert equation" title="Insert LaTeX equation" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>editor.chain().focus().insertContent({type:'equation',attrs:{latex:'',referenceId:crypto.randomUUID()}}).run()}><Sigma size={18}/></button>
     {action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
     <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={async e=>{ const target = editor; for (const file of e.target.files) { try { const src = await upload(file); if (!target.isDestroyed) target.chain().focus().setImage({src,alt:file.name,width:480}).run(); } catch(err) { onError(err.message); } } e.target.value=''; }}/>
     <span className="toolbar-hint">Make room for your ideas.</span>
-  </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} loadDocument={loadDocument} close={()=>setLinkEditor(null)}/>}
+  </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} workspace={workspace} loadDocument={loadDocument} close={()=>setLinkEditor(null)}/>}
   {colourPicker&&!colourPicker.editor.isDestroyed&&<ColourPicker {...colourPicker} close={()=>setColourPicker(null)}/>}
   {tableEditor&&!tableEditor.isDestroyed&&<TableDialog editor={tableEditor} close={()=>setTableEditor(null)}/>}
   </>;
