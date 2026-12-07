@@ -67,7 +67,12 @@ export async function stop() {
   const config = await (await request(state.port, '/api/config')).json();
   const response = await request(state.port, '/api/app/quit', {method:'POST', headers:{'X-Borg-Token':config.token}});
   if(!response.ok) throw new Error('Borg could not stop. Save your edits and try again.');
-  for(let i=0;i<100;i++) {if(!await running()) return; await pause(100);}
+  // Wait for the owned process to exit, not just its HTTP listener to close.
+  // Upgrades must not overwrite the runtime while it is still releasing files.
+  for(let i=0;i<100;i++) {
+    try {process.kill(state.pid,0);} catch(e) {if(e.code==='ESRCH')return;throw e;}
+    await pause(100);
+  }
   throw new Error('Borg is still finishing work. Please try again shortly.');
 }
 export async function launch({browser=true}={}) {

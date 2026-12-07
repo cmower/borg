@@ -44,7 +44,7 @@ try {
       const old=await fs.lstat(shortcut).catch(()=>null);
       if(desktop) {
         if(old && (!old.isSymbolicLink()||await fs.readlink(shortcut)!==installRoot)) throw new Error(`Borg is installed, but ${shortcut} already exists. It was left unchanged.`);
-        if(!old) await fs.symlink(installRoot,shortcut);
+        if(!old) {await fs.mkdir(path.dirname(shortcut),{recursive:true});await fs.symlink(installRoot,shortcut);}
       } else if(old?.isSymbolicLink() && await fs.readlink(shortcut)===installRoot) await fs.unlink(shortcut);
     } else {
       // Desktop Exec fields have their own quoting rules (not shell quoting).
