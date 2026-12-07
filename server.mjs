@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { Store } from './lib/store.mjs';
 import { captureTask } from './lib/quick-task.mjs';
+import { moveSection, undoSectionMove } from './lib/move-section.mjs';
 import { newDocument } from './lib/model.mjs';
 import { CodeRunner } from './lib/code-runner.mjs';
 import { exportArchive, importArchive, archiveLimits } from './lib/archive.mjs';
@@ -35,8 +36,8 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid, ...(instance ? {instance} : {}) });
       if (route === '/api/app/quit' && req.method === 'POST' && onShutdown) { send(200, {stopping:true}); onShutdown(); return; }
       if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: packageInfo.version });
-      if (route === '/api/documents' && req.method === 'GET') return send(200, await store.list());
-      if (route === '/api/search' && req.method === 'GET') return send(200, await searchStore(store, (url.searchParams.get('q') || '').slice(0, 200)));
+      if (route === '/api/documents' && req.method === 'GET') return send(200, await store.serial(()=>store.list()));
+      if (route === '/api/search' && req.method === 'GET') return send(200, await store.serial(()=>searchStore(store, (url.searchParams.get('q') || '').slice(0, 200))));
       if (route === '/api/library.zip' && req.method === 'GET') {
         if (req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
         const bytes = await store.serial(() => exportArchive(store));
@@ -61,6 +62,8 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
         const id = slug + '-' + randomBytes(4).toString('hex') + '.borg';
         return send(201, { ...await store.save(id, doc, null), document: doc });
       }
+      if (route === '/api/sections/move' && req.method === 'POST') return send(200, await moveSection(store, JSON.parse((await readBody(16*1024)).toString())));
+      if (route === '/api/sections/undo' && req.method === 'POST') return send(200, await undoSectionMove(store, JSON.parse((await readBody(1024)).toString()).token));
       if (route === '/api/tasks/quick' && req.method === 'POST') return send(201, await captureTask(store, JSON.parse((await readBody(128*1024)).toString())));
       if (route === '/api/tasks/batch' && req.method === 'POST') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.batchTasks(body.groups, body.status)); }
       if (route === '/api/trash' && req.method === 'GET') return send(200, await store.listTrash());
@@ -70,7 +73,7 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route.startsWith('/api/trash/') && req.method === 'DELETE') {const body=JSON.parse((await readBody()).toString());return send(200,await store.purge(decodeURIComponent(route.slice('/api/trash/'.length)),body.confirm));}
       if (route.startsWith('/api/document/')) {
         const id = decodeURIComponent(route.slice('/api/document/'.length));
-        if (req.method === 'GET') return send(200, await store.read(id));
+        if (req.method === 'GET') return send(200, await store.serial(()=>store.read(id)));
         if (req.method === 'DELETE') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.trash(id, body.revision)); }
         if (req.method === 'PUT') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.save(id, body.document, body.revision)); }
       }

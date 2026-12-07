@@ -2,6 +2,32 @@
 
 A local home for notes, outlines, and tasks. Light blue and white, rich text, folding sections, and an agenda, without needing Emacs or a cloud account.
 
+## Moving sections
+
+Drag the dotted handle beside a heading. Drop near the **top** of another heading
+to place it before, near the **bottom** to place it after, or in the **middle**
+to nest it inside. The blue guide and label show the destination. All subsections
+move together. Drop onto a document in the sidebar to append at its top level.
+Press Escape to cancel a drag. The page scrolls near its top/bottom edges.
+
+For precise placement, use **Move section** beside the heading (or press Enter on
+its drag handle). Choose a document, search/fold its heading outline, then choose
+inside, before, after, beginning or end. Up/down arrows reorder siblings; task
+properties also offer Nest, Unnest and Move to. Cycles and excessive nesting are
+blocked. Moving a completed task does not create a new completion.
+
+**Undo move** restores all affected files while their revisions still match.
+The last ten moves can be undone during the server session; later edits may make
+an undo unsafe, in which case move the section back manually. In-document arrow
+and Nest/Unnest changes retain their immediate **Undo section change** button.
+
+Internal links in readable active documents follow moved sections, figures,
+tables and equations. Links saved outside Borg, in Trash, in old histories or
+in unreadable documents are not rewritten. External website links stay unchanged.
+Multi-document moves keep backups in .history and a temporary .pending-move.json
+journal. Interrupted moves finish on restart; conflicting external file edits
+stop recovery rather than being overwritten. Do not delete a pending journal.
+
 ## Quick todo
 
 Click **Quick todo** in the top bar from any view, or press

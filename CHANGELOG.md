@@ -4,6 +4,17 @@ Versions use **major.minor.patch**. New compatible features increment the minor
 version; fixes increment the patch version. Breaking changes will be called out
 explicitly in release notes. Development releases currently use major version 0.
 
+## 0.4.0
+
+- Drag sections above, below or inside other headings; drop onto sidebar documents
+  to move between files. Nested content, tasks and completion history move together.
+- A searchable, collapsible Move section picker supports precise placement in any
+  document, with visible sibling up/down arrows and safe nesting limits.
+- Update links to moved sections, figures, tables and equations across readable
+  documents. Preserve object IDs unless an imported copy causes a collision.
+- Undo section moves with conflict checks. Journal multi-document saves and recover
+  interrupted moves on restart; keep original files in revision history.
+
 ## 0.3.0
 
 - Versioned GitHub Releases with five platform installers, checksums and upgrade
