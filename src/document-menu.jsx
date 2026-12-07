@@ -65,7 +65,7 @@ export function TrashView({ entries, errors, restore, remove, busy, loading, que
 export function DeleteDocumentDialog({entry,close,remove}) {
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
   async function submit(event){event.preventDefault();setSaving(true);try{await remove(entry);close();}catch(e){setError(e.message);}finally{setSaving(false);}}
-  return <div className="modal-backdrop"><form className="modal delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-document-title" aria-describedby="delete-document-description" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
+  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!saving)close();}}><form className="modal delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-document-title" aria-describedby="delete-document-description" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
     <h2 id="delete-document-title">Delete permanently?</h2><p id="delete-document-description">“{entry.title}” and its saved history will be deleted. This cannot be undone. Shared images are kept.</p>
     {error&&<p role="alert" className="dialog-error">{error}</p>}<div className="dialog-actions"><button autoFocus type="button" disabled={saving} onClick={close}>Cancel</button><button className="danger-primary" disabled={saving}>{saving?'Deleting…':'Delete permanently'}</button></div>
   </form></div>;

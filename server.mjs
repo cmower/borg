@@ -11,7 +11,7 @@ import { CodeRunner } from './lib/code-runner.mjs';
 const base = path.dirname(fileURLToPath(import.meta.url));
 export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg') } = {}) {
   const store = new Store(root); await store.init(); const token = randomBytes(32).toString('hex');
-  const runner = new CodeRunner();
+  const runner = new CodeRunner({store});
   const server = http.createServer(async (req, res) => {
     const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); };
     res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('Referrer-Policy','no-referrer');
@@ -35,6 +35,8 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route.startsWith('/api/code/')) {
         if(req.headers['x-borg-token']!==token)return send(403,{error:'Reload Borg to reconnect securely.'});
         if(route==='/api/code/capabilities'&&req.method==='GET')return send(200,await runner.capabilities());
+        if(route==='/api/code/refresh'&&req.method==='POST')return send(200,await runner.capabilities(true));
+        if(route==='/api/code/python'&&req.method==='POST'){const body=JSON.parse((await readBody()).toString());return send(200,await runner.addPython(body.path,body.makeDefault===true));}
         if(route==='/api/code/jobs'&&req.method==='POST')return send(202,await runner.start(JSON.parse((await readBody(256*1024)).toString())));
         const match=route.match(/^\/api\/code\/jobs\/([a-f0-9-]{36})$/);
         if(match&&req.method==='GET')return send(200,runner.view(runner.get(match[1])));
