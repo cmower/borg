@@ -1,0 +1,45 @@
+name: Build installers
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, target: win32-x64}
+          - {os: macos-15, target: darwin-arm64}
+          - {os: macos-15-intel, target: darwin-x64}
+          - {os: ubuntu-24.04, target: linux-x64}
+          - {os: ubuntu-24.04-arm, target: linux-arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - run: npm install --global pnpm@10.15.1
+      - run: pnpm install --frozen-lockfile
+      - run: node --test test/*.test.mjs
+      - run: node node_modules/vite/bin/vite.js build
+      - id: package
+        run: node scripts/package.mjs ${{ matrix.target }}
+      - name: Test the bundled runtime and server
+        env:
+          BORG_TEST_PAYLOAD: ${{ steps.package.outputs.payload }}
+        run: node scripts/smoke-package.mjs
+      - name: Test Windows installation and upgrade
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Assimilate-${{ matrix.target }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30

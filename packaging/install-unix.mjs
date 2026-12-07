@@ -1,0 +1,65 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {createInterface} from 'node:readline/promises';
+
+const source=path.dirname(fileURLToPath(import.meta.url));
+const mac=process.platform==='darwin';
+if(!mac && process.platform!=='linux') throw new Error('Use Assimilate.exe on Windows.');
+const options=process.argv.slice(2), yes=options.includes('--yes');
+const input=createInterface({input:process.stdin,output:process.stdout});
+const ask=async(label,fallback)=>yes?fallback:(await input.question(`${label} [${fallback}]: `)).trim()||fallback;
+const value=flag=>options.includes(flag)?options[options.indexOf(flag)+1]:undefined;
+const executable=app=>mac?path.join(app,'Contents','Resources'):app;
+const installRoot=mac?path.join(os.homedir(),'Applications','Borg.app'):path.join(os.homedir(),'.local','share','borg');
+const payload=mac?path.join(source,'Borg.app'):path.join(source,'Borg');
+const runtime=path.join(executable(payload),'runtime','node');
+const launcher=path.join(executable(payload),'launcher.mjs');
+try {
+  console.log('\nWelcome aborg!\nBorg runs locally in your browser. Your notes stay separate from the app.\n');
+  const existing=JSON.parse(execFileSync(runtime,[launcher,'--settings'],{encoding:'utf8'}));
+  let root=value('--data-dir')||await ask('Where should Borg keep your documents?',existing.root);
+  if(root==='~'||root.startsWith('~/')) root=path.join(os.homedir(),root.slice(2));
+  const desktop=options.includes('--desktop')||(!options.includes('--no-desktop') && /^y(es)?$/i.test(await ask('Create a desktop shortcut? (yes/no)','yes')));
+  console.log(`\nApplication: ${installRoot}\nDocuments: ${root}\nDesktop shortcut: ${desktop?'yes':'no'}\n`);
+  if(!yes && !/^y(es)?$/i.test(await ask('Save any open Borg edits, then install? (yes/no)','yes'))) {console.log('Installation cancelled.');process.exitCode=0;}
+  else {
+    execFileSync(runtime,[path.join(source,'validate-folder.mjs'),root,installRoot],{stdio:'inherit'});
+    const installed=executable(installRoot);
+    // Refuse to overwrite an unrelated directory; upgrade only a known Borg installation.
+    try {
+      await fs.access(installRoot);
+      const marker=JSON.parse(await fs.readFile(path.join(installed,'borg-package.json'),'utf8'));
+      if(marker.app!=='borg') throw new Error('Not a Borg installation.');
+      execFileSync(path.join(installed,'runtime','node'),[path.join(installed,'launcher.mjs'),'--stop'],{stdio:'inherit'});
+    } catch(e) {if(e.code!=='ENOENT') throw e; if(await fs.stat(installRoot).catch(()=>null)) throw new Error(`The folder ${installRoot} already exists but is not a Borg installation. Move it before installing.`);}
+    await fs.mkdir(path.dirname(installRoot),{recursive:true});
+    await fs.cp(payload,installRoot,{recursive:true});
+    const installedRuntime=path.join(installed,'runtime','node');
+    execFileSync(installedRuntime,[path.join(installed,'launcher.mjs'),'--configure',root],{stdio:'inherit'});
+    if(mac) {
+      if(desktop) {
+        const shortcut=path.join(os.homedir(),'Desktop','Borg.app');
+        const old=await fs.lstat(shortcut).catch(()=>null);
+        if(old && (!old.isSymbolicLink()||await fs.readlink(shortcut)!==installRoot)) throw new Error(`Borg is installed, but ${shortcut} already exists. It was left unchanged.`);
+        if(!old) await fs.symlink(installRoot,shortcut);
+      }
+    } else {
+      // Desktop Exec fields have their own quoting rules (not shell quoting).
+      const quote=s=>'"'+s.replace(/[\\"`$]/g,'\\$&').replace(/%/g,'%%')+'"';
+      const text=`[Desktop Entry]\nType=Application\nName=Borg\nComment=Your notes, assimilated locally\nExec=${quote(path.join(installed,'borg'))}\nIcon=${path.join(installed,'borg.png')}\nTerminal=false\nCategories=Office;\n`;
+      const apps=path.join(process.env.XDG_DATA_HOME||path.join(os.homedir(),'.local','share'),'applications');
+      await fs.mkdir(apps,{recursive:true});
+      await fs.writeFile(path.join(apps,'borg.desktop'),text,{mode:0o755});
+      await fs.writeFile(path.join(apps,'borg-stop.desktop'),text.replace('Name=Borg','Name=Stop Borg').replace(/\nExec=([^\n]+)/,'\nExec=$1 --stop'),{mode:0o755});
+      if(desktop) {
+        let dir;try{dir=execFileSync('xdg-user-dir',['DESKTOP'],{encoding:'utf8'}).trim();}catch{dir=path.join(os.homedir(),'Desktop');}
+        await fs.mkdir(dir,{recursive:true});await fs.writeFile(path.join(dir,'borg.desktop'),text,{mode:0o755});
+      }
+    }
+    console.log('\nBorg is installed. Open Borg from your applications or desktop.\nYour documents will be kept when you upgrade the app.');
+  }
+} catch(e) {console.error('\nInstallation could not finish: '+e.message);process.exitCode=1;}
+finally {input.close();}

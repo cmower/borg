@@ -11,7 +11,7 @@ import { exportArchive, importArchive, archiveLimits } from './lib/archive.mjs';
 import { searchStore } from './lib/search.mjs';
 
 const base = path.dirname(fileURLToPath(import.meta.url));
-export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg') } = {}) {
+export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg'), instance, onShutdown } = {}) {
   const store = new Store(root); await store.init(); const token = randomBytes(32).toString('hex');
   const runner = new CodeRunner({store});
   const server = http.createServer(async (req, res) => {
@@ -30,7 +30,8 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
         return Buffer.concat(chunks);
       };
       if (req.method !== 'GET' && req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
-      if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid });
+      if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid, ...(instance ? {instance} : {}) });
+      if (route === '/api/app/quit' && req.method === 'POST' && onShutdown) { send(200, {stopping:true}); onShutdown(); return; }
       if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: '0.1.0' });
       if (route === '/api/documents' && req.method === 'GET') return send(200, await store.list());
       if (route === '/api/search' && req.method === 'GET') return send(200, await searchStore(store, (url.searchParams.get('q') || '').slice(0, 200)));

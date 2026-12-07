@@ -2,9 +2,55 @@
 
 A local home for notes, outlines, and tasks. Light blue and white, rich text, folding sections, and an agenda, without needing Emacs or a cloud account.
 
-## Start
+## Install Borg
 
-Requires Node.js **22.12 or newer**, and a modern Chrome, Edge, Firefox, or Safari. Internet access is needed to install development dependencies; the built application runs offline and uses only Node's standard library on the server.
+**Windows:** run **Assimilate.exe**. Setup asks where to keep your Borg files
+(default: `C:\Users\your-name\borg`) and whether to create a desktop shortcut.
+The app installs for your account, without administrator access. Open **Borg**
+from the Start menu or desktop; it starts a hidden local server and opens your
+default browser. **Stop Borg** in the Start menu stops the server after you save.
+
+**macOS:** extract the matching `Assimilate-darwin-arm64.zip` (Apple Silicon) or
+`Assimilate-darwin-x64.zip` (Intel), then run `Assimilate.command`. It asks for
+your document folder and desktop shortcut, and installs `~/Applications/Borg.app`.
+
+**Linux:** extract `Assimilate-linux-x64.tar.gz` or `Assimilate-linux-arm64.tar.gz`
+and run `./assimilate` in a terminal. It asks the same questions and adds Borg
+and Stop Borg to your applications menu. Some desktops require you to mark a
+desktop shortcut as trusted. The app lives in `~/.local/share/borg`.
+
+Packages include Node.js and the built app: **no Node.js, Git, or Codex setup
+is required**. You need a modern web browser. Python and C/C++ compilers are
+optional, only for running those languages in code blocks. Windows packages
+target 64-bit Windows 10/11; other packages require a system supported by
+[Node.js 24](https://github.com/nodejs/node/blob/v24.23.0/BUILDING.md#platform-list).
+
+Builds are currently unsigned (and macOS builds are not notarized). Your OS or
+workplace policy may block them; follow your organization's installation policy.
+
+Download packages from a successful run of
+[Build installers](https://github.com/cmower/borg/actions/workflows/installers.yml)
+in the private repository. Extract the GitHub artifact download to find the
+installer/archive and its SHA-256 checksum.
+
+**Upgrade:** save open edits and rerun Assimilate. It remembers your document
+folder, stops the installed server, and updates the app. Windows also remembers
+your shortcut choice. Selecting another document folder changes which library
+opens; it does not move the old library. Use Borg's ZIP export/import to move it.
+
+**Uninstall:** Windows Settings → Apps → Borg → Uninstall removes the app and
+shortcuts while preserving your documents and preferences. On macOS/Linux,
+stop Borg, then remove its application folder and shortcuts. On macOS, stop it
+with `~/Applications/Borg.app/Contents/MacOS/borg --stop`.
+
+Preferences and launcher logs live in `%LOCALAPPDATA%\Borg` (Windows),
+`~/Library/Application Support/Borg` (macOS), or `${XDG_CONFIG_HOME:-~/.config}/borg`
+(Linux). Documents default to `~/borg` everywhere. A busy port is handled
+automatically; reopening Borg reuses its existing server.
+
+## Run from source
+
+Requires Node.js **22.12 or newer**, and a modern Chrome, Edge, Firefox, or Safari. Internet access is needed to install development dependencies; the built application runs offline. The server uses Node's standard library and `fflate` for ZIP import/export.
 
 ```sh
 npm install
@@ -32,7 +78,24 @@ Double-click **Borg** on the desktop. `start-borg.ps1` starts a hidden local ser
 
 After updating app code, stop Borg, run `npm install` and `npm run build`, then reopen the shortcut.
 
-The Windows launcher can use Node bundled with Codex, but **Codex is not required**. On another laptop, install Node.js, clone this repository, build, and create the shortcut using the commands above.
+The source launcher can use Node bundled with Codex, but **Codex is not required**. For a normal installation on another laptop, use Assimilate instead.
+
+### Build installers
+
+After installing dependencies and building the app, run `node scripts/package.mjs`.
+It creates the host platform package in `release/`, downloading a pinned official
+Node.js runtime and checking its SHA-256 hash. Build Windows packages on Windows,
+macOS packages on macOS, and Linux packages on Linux so executable permissions
+are preserved. An explicit target such as `linux-arm64` selects that CPU runtime.
+Windows uses the .NET Framework C# compiler and a pinned portable NSIS compiler;
+`CSC` and `MAKENSIS` can override their paths. No global NSIS installation is needed.
+
+The GitHub workflow builds Windows x64, macOS arm64/x64, and Linux arm64/x64,
+runs the test suite, and smoke-tests each bundled runtime against a temporary
+library. It runs on pushes to main, version tags, and manual dispatch. To test a
+local payload, set `BORG_TEST_PAYLOAD` to the payload directory printed by the
+build and run `node scripts/smoke-package.mjs`. Test settings and documents are
+isolated from your real library.
 
 ## App code and your notes are separate
 

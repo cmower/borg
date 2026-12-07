@@ -10,7 +10,8 @@
     "build": "vite build",
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
-    "build:icon": "node scripts/make-icon.mjs"
+    "build:icon": "node scripts/make-icon.mjs",
+    "package": "node scripts/package.mjs"
   },
   "dependencies": {
     "@tiptap/extension-code-block-lowlight": "3.35.1",

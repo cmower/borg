@@ -1,0 +1,30 @@
+Welcome aborg!
+
+Windows: run Assimilate.exe. Choose a document folder (default: ~/borg)
+and whether to create a desktop shortcut. Open Borg from the Start menu.
+
+macOS: extract Assimilate-darwin-*.zip and run Assimilate.command.
+Answer the folder and desktop-shortcut questions in Terminal. The app is
+installed in ~/Applications/Borg.app. Open it from Finder or the shortcut.
+
+Linux: extract Assimilate-linux-*.tar.gz, open a terminal in the extracted
+folder, and run ./assimilate. Choose a document folder and desktop shortcut.
+Open Borg from your applications menu. Some desktop environments require
+marking a new desktop launcher as trusted before double-clicking it.
+
+Use the package matching your CPU (x64/Intel or arm64/Apple Silicon).
+All packages include Node.js. No Node.js, Git or Codex installation is needed.
+A web browser is required. Python and C/C++ compilers are optional extras
+only needed to run those kinds of code blocks.
+
+These builds are not code-signed or notarized. Windows/macOS or your
+organization may block them. Follow your organization's software policy.
+
+Upgrades: save your edits, then rerun Assimilate. Your folder preference and
+documents are retained. Closing the browser leaves the local server running.
+Windows/Linux provide a Stop Borg applications-menu entry. On macOS:
+~/Applications/Borg.app/Contents/MacOS/borg --stop
+
+Windows uninstall: Settings > Apps > Borg > Uninstall. Documents and saved
+preferences are kept. On macOS/Linux, stop Borg before removing its application
+folder and shortcuts. Keep your separate document folder to retain your notes.
