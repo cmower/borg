@@ -70,6 +70,18 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 
 Agenda dates use the computer's local calendar date. Missed deadlines always have their own section; missed scheduled dates appear separately as Scheduled earlier. Tasks due or scheduled today appear under Today; otherwise the earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; the agenda distinguishes these from missed scheduled dates. Soft red identifies missed deadlines, blue identifies today, and amber identifies dates coming up within the seven-day view. Text labels accompany the colours.
 
+## Review and PDF reports
+
+The **Viewer** navigation has Document, Agenda, and **Review**. Review shows completed tasks for a calendar day, Monday-to-Sunday week, month, year, or a custom inclusive range of up to ten years. Use the arrows to review earlier periods. Filter by document, priority, tags (any selected tag), or the sidebar search. Daily bars include zero days; expand the bars for a closer look at long ranges. Counts and the daily average use the full selected range.
+
+Tag and priority summaries show counts and percentages for the selected tasks. Tasks with multiple tags appear under each tag; priority counts include No priority and count each task once. Untagged tasks appear as No tags. These summaries are included in the PDF by default and can be turned off.
+
+**Customize report** changes the title, adds reflections, and chooses whether to include the chart and task list. **Export PDF** opens the browser print dialog: choose **Save as PDF**. The print layout excludes application controls, repeats task-table headings, and splits longer charts into monthly panels with the same vertical scale. Printing uses local [browser print styles](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Media_queries/Printing); no report data is uploaded.
+
+Borg records a local calendar completion date whenever a task changes to DONE, including batch completion. **Completed on** can be edited in task properties or from Review. Reopening clears the date; completing again records the latest completion. Existing/imported DONE tasks without a date remain **Date unknown**, rather than being counted as completed today. Review offers a list where you can assign their dates. Org imports preserve valid CLOSED dates and retain the original CLOSED line.
+
+Reports count tasks currently marked DONE in active documents, once per task, using their latest completion date. They are not an immutable activity log: reopening tasks or moving/deleting their documents removes them from reports. Export a PDF to retain a snapshot. The optional completedOn field is stored in the existing compact document format.
+
 ## Code blocks
 
 Use the code-block toolbar button or a fenced-code typing shortcut. Each block has a language selector and Copy button. Highlighting covers Python, C++, C, JavaScript, TypeScript, JSON, shell, CSS, HTML/XML, SQL, YAML, Java, Rust, Go, and Markdown. The language is saved with the code and preserved when importing Org source blocks. Press Tab to indent; use the usual code-block exit shortcut (three Enters at the end) to continue writing.
