@@ -5,7 +5,7 @@ import { RichEditor, Toolbar } from './editor';
 import { ImportDialog } from './importer';
 import { DocumentMenu, RenameDialog, TrashView, DeleteDocumentDialog } from './document-menu';
 import { FolderLibrary, FolderDialog, MoveDocumentDialog } from './folders';
-import { validateFolders } from '../lib/folders.mjs';
+import { validateFolders, removeWorkspaceFolder } from '../lib/folders.mjs';
 import { figureOffsets } from '../lib/figures.mjs';
 import { AgendaTaskDialog } from './agenda-task-dialog';
 import { taskTone, groupTasks } from '../lib/agenda.mjs';
@@ -171,7 +171,7 @@ function App() {
   }
   async function saveArrangement(next,raise=false){
     if(actionLock.current){if(raise)throw new Error('Please wait for the current action.');return;}actionLock.current=true;setBusy(true);
-    try{const saved=await api('/api/workspace',{method:'PUT',body:JSON.stringify({workspace:next,revision:workspace.revision})});setWorkspace(saved);setLibrary(items=>arrangeDocuments(items,saved));}
+    try{const saved=await api('/api/workspace',{method:'PUT',body:JSON.stringify({workspace:next,revision:workspace.revision})});setWorkspace(saved);setLibrary(items=>arrangeDocuments(items,saved));return saved;}
     catch(e){setError(e.message);await refresh();if(raise)throw e;}finally{actionLock.current=false;setBusy(false);}
   }
   async function moveDocument(moving,target,after=false){
@@ -184,8 +184,13 @@ function App() {
     const folders=[...(workspace.folders||[]).filter(f=>f.id!==folder.id),folder],next={...workspace,folders};validateFolders(next);await saveArrangement(next,true);
   }
   async function removeFolder(id){
-    if((workspace.folders||[]).some(f=>f.parentId===id)||Object.values(workspace.documentFolders||{}).includes(id))throw new Error('Move this folder’s contents first.');
-    await saveArrangement({...workspace,folders:(workspace.folders||[]).filter(f=>f.id!==id)},true);
+    const previous=structuredClone(workspace),folder=workspace.folders.find(f=>f.id===id);
+    const saved=await saveArrangement(removeWorkspaceFolder(workspace,id),true);
+    setNotice({message:'“'+folder.name+'” deleted. Its documents and subfolders were kept.',folderUndo:{workspace:previous,revision:saved.revision}});
+  }
+  async function undoFolderRemoval(){
+    if(!notice?.folderUndo||workspace.revision!==notice.folderUndo.revision)return;
+    try{await saveArrangement(notice.folderUndo.workspace,true);setNotice({message:'Folder restored.'});}catch(e){setError(e.message);}
   }
   async function moveToFolder(id,folder){
     if(folder&&!(workspace.folders||[]).some(f=>f.id===folder))throw new Error('This folder no longer exists.');
@@ -284,7 +289,7 @@ function App() {
       <header className="topbar"><button className="icon-button" aria-label="Toggle sidebar" onClick={()=>setSidebar(!sidebar)}>{sidebar?<PanelLeftClose size={20}/>:<PanelLeftOpen size={20}/>}</button><div className="breadcrumbs">Viewer <ChevronRight size={14}/><span>{view==='agenda'?'Agenda':view==='review'?'Review':view==='trash'?'Trash':current?.document.title || 'Documents'}</span></div><span className={'save-status '+(status.includes('Conflict')||status==='Not saved'?'warning':'')} role="status">{status==='Saved locally'&&<Check size={15}/>} {status}</span><button className="icon-button" aria-label="Help and settings" onClick={()=>setHelp(true)}><HelpCircle size={19}/></button></header>
       {error&&<div className="error-banner" role="alert"><span>{error}</span>{dirty.current&&<><button onClick={()=>download('recovered-'+current.id.replaceAll('/','-'),current.document)}>Download edits</button><button onClick={()=>flush().catch(()=>{})}>Retry save</button><button onClick={async()=>{ if(window.confirm('Discard unsaved edits and reload from disk? Download your edits first if you want to keep them.')) { dirty.current=false;clearTimeout(timer.current);localStorage.removeItem(draftKey(current.id));setError('');await openDocument(current.id); } }}>Reload disk version</button></>}<button aria-label="Dismiss message" onClick={()=>setError('')}><X size={17}/></button></div>}
       {fileErrors.length>0&&<div className="error-banner">{fileErrors.map(e=>e.id).join(', ')} could not be opened. The original files are untouched.</div>}
-      {notice&&<div className="notice-banner" role="status"><span>{notice.message}</span>{notice.trashId&&<button disabled={busy} onClick={()=>restoreDocument(notice.trashId)}>Undo</button>}<button aria-label="Dismiss notification" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
+      {notice&&<div className="notice-banner" role="status"><span>{notice.message}</span>{notice.folderUndo&&workspace.revision===notice.folderUndo.revision&&<button disabled={busy} onClick={undoFolderRemoval}>Undo</button>}{notice.trashId&&<button disabled={busy} onClick={()=>restoreDocument(notice.trashId)}>Undo</button>}<button aria-label="Dismiss notification" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
       {view!=='documents'&&<label className="view-search"><Search size={16}/><input placeholder="Filter this view…" aria-label="Filter current view" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear filter" onClick={()=>setQuery('')}><X size={14}/></button>}</label>}
       {view==='review'?<Review tasks={tasks} library={library} query={query} onOpen={openDocument} onEdit={editAgendaTask} busy={busy}/>:view==='trash'?<TrashView entries={trash} errors={trashErrors} restore={restoreDocument} remove={setDeleting} busy={busy} loading={trashLoading} query={query}/>:view==='documents' ? <>
         <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library} workspace={workspace} loadDocument={loadLinkDocument}/>
@@ -314,7 +319,7 @@ function App() {
     {menu&&<DocumentMenu menu={menu} close={closeMenu} action={documentAction}/>}
     {taskEditing&&<AgendaTaskDialog task={taskEditing.task} close={()=>setTaskEditing(null)} save={saveAgendaTask}/>}
     <LinkPreview loadDocument={loadLinkDocument} onNavigate={openDocument}/>
-    {folderEditing&&<FolderDialog {...folderEditing} folders={workspace.folders||[]} close={()=>setFolderEditing(null)} save={saveFolder} remove={removeFolder} canRemove={!!folderEditing.folder&&!(workspace.folders||[]).some(f=>f.parentId===folderEditing.folder.id)&&!Object.values(workspace.documentFolders||{}).includes(folderEditing.folder.id)}/>}
+    {folderEditing&&<FolderDialog {...folderEditing} folders={workspace.folders||[]} close={()=>setFolderEditing(null)} save={saveFolder} remove={removeFolder}/>}
     {movingFile&&<MoveDocumentDialog file={movingFile} workspace={workspace} close={()=>setMovingFile(null)} save={moveToFolder}/>}
     {renaming&&<RenameDialog file={renaming} close={()=>setRenaming(null)} save={renameDocument}/>}
     {importing&&<ImportDialog close={()=>setImporting(false)} upload={upload} importZip={importZip} create={async doc=>{const result=await createDocument(null,doc);if(!result)throw new Error("Could not save the imported document. See the message in Borg.");}}/>}

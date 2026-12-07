@@ -72,7 +72,7 @@ Agenda dates use the computer's local calendar date. Missed deadlines always hav
 
 ## Folders and link outlines
 
-Use **New folder** beside DOCUMENTS to create a folder, and the folder-plus button on a folder to add a subfolder. The pencil button renames or moves a folder; empty folders can be removed. Drag a document onto a folder or choose **Move to folder…** from its menu. Drop onto **All documents** to return it to the top level. Folders can nest up to 16 levels, and remember their collapsed state on this browser. Pinned documents remain accessible above the folder tree.
+Use **New folder** beside DOCUMENTS to create a folder, and the folder-plus button on a folder to add a subfolder. Right-click a folder or use its pencil button to rename, move, or delete it. **Delete folder…** is available even when it contains documents or subfolders: after confirmation, they move to the parent folder (or All documents). Matching subfolder names receive a numeric suffix; no documents are deleted. The notification offers **Undo** until the next layout/order/pin change. Drag a document onto a folder or choose **Move to folder…** from its menu. Drop onto **All documents** to return it to the top level. Folders can nest up to 16 levels, and remember their collapsed state on this browser. Pinned documents remain accessible above the folder tree.
 
 Folders are stored in the library's compact `.workspace.json` alongside order and pins; they organise the app without changing document filenames, links, or history. Library ZIP export/import includes folder structure and assignments, including empty folders. Import merges matching folder paths and preserves existing documents.
 

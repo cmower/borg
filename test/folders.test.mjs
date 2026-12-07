@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {Store} from '../lib/store.mjs';
 import {newDocument,section,validateDocument} from '../lib/model.mjs';
-import {validateFolders,folderChoices,folderPath,libraryTree} from '../lib/folders.mjs';
+import {validateFolders,folderChoices,folderPath,libraryTree,removeWorkspaceFolder} from '../lib/folders.mjs';
 import {referenceOutline,filterReferenceOutline} from '../lib/references.mjs';
 import {exportArchive,importArchive} from '../lib/archive.mjs';
 const folders=[{id:'work',name:'Work',parentId:''},{id:'research',name:'Research',parentId:'work'},{id:'empty',name:'Empty',parentId:''}];
@@ -57,4 +57,36 @@ test('reference outline nests subsections and figures under their owners, retain
   doc.sections[0].children=[section('Child',{body:{type:'doc',content:[{type:'equation',attrs:{latex:'needle = 42'}}]}})];validateDocument(doc);
   const outline=referenceOutline(doc);assert.equal(outline[0].children[0].label,'Child');assert.equal(outline[0].children[0].children[0].label,'Equation 1: needle = 42');
   const filtered=filterReferenceOutline(outline,'needle');assert.equal(filtered[0].label,'Parent');assert.equal(filtered[0].children[0].label,'Child');assert.equal(filterReferenceOutline(outline,'missing').length,0);
+});
+
+test('deleting a populated root folder promotes its contents without merging or changing IDs',()=>{
+  const workspace={folders:[...folders,{id:'sibling',name:'RESEARCH',parentId:''},{id:'grandchild',name:'Deeper',parentId:'research'}],documentFolders:{'direct.borg':'work','nested.borg':'research','trashed.borg':'work'},order:['direct.borg','nested.borg'],pinned:['nested.borg']},original=structuredClone(workspace);
+  const next=removeWorkspaceFolder(workspace,'work');
+  assert.ok(!next.folders.some(f=>f.id==='work'));
+  assert.deepEqual(next.folders.find(f=>f.id==='research'),{id:'research',name:'Research (2)',parentId:''});
+  assert.equal(next.folders.find(f=>f.id==='grandchild').parentId,'research');
+  assert.deepEqual(next.documentFolders,{'nested.borg':'research'});
+  assert.deepEqual(next.order,workspace.order);assert.deepEqual(next.pinned,workspace.pinned);assert.deepEqual(workspace,original);
+  validateFolders(next);assert.throws(()=>removeWorkspaceFolder(next,'work'),/no longer exists/);
+});
+
+test('deleting nested or apparently empty folders moves all assignments to the parent',()=>{
+  const workspace={folders:[...folders,{id:'leaf',name:'Leaf',parentId:'research'}],documentFolders:{'welcome.borg':'research','trashed.borg':'research','nested.borg':'leaf'}};
+  const next=removeWorkspaceFolder(workspace,'research');
+  assert.deepEqual(next.documentFolders,{'welcome.borg':'work','trashed.borg':'work','nested.borg':'leaf'});
+  assert.equal(next.folders.find(f=>f.id==='leaf').parentId,'work');
+  assert.equal(removeWorkspaceFolder(next,'empty').folders.length,next.folders.length-1);
+  const long='X'.repeat(100),names={folders:[{id:'parent',name:'Parent',parentId:''},{id:'one',name:long,parentId:''},{id:'two',name:long,parentId:'parent'}]};
+  const promoted=removeWorkspaceFolder(names,'parent');assert.equal(promoted.folders.find(f=>f.id==='two').name.length,100);validateFolders(promoted);
+});
+
+test('folder deletion persists without changing documents and can be undone with conflict protection',async t=>{
+  const store=await fixture(t),before=await store.read('welcome.borg');
+  const original=await store.saveWorkspace({order:['welcome.borg'],pinned:['welcome.borg'],folders,documentFolders:{'welcome.borg':'work'}},null);
+  const removed=await store.saveWorkspace(removeWorkspaceFolder(original,'work'),original.revision);
+  assert.equal((await store.workspace()).folders.some(f=>f.id==='work'),false);assert.deepEqual(await store.read('welcome.borg'),before);
+  const restored=await store.saveWorkspace(original,removed.revision);assert.deepEqual(restored,original);
+  const deletedAgain=await store.saveWorkspace(removeWorkspaceFolder(restored,'work'),restored.revision);
+  const changed=await store.saveWorkspace({...deletedAgain,pinned:[]},deletedAgain.revision);
+  await assert.rejects(()=>store.saveWorkspace(original,deletedAgain.revision),{status:409});assert.deepEqual(await store.workspace(),changed);
 });
