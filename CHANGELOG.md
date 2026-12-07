@@ -4,6 +4,17 @@ Versions use **major.minor.patch**. New compatible features increment the minor
 version; fixes increment the patch version. Breaking changes will be called out
 explicitly in release notes. Development releases currently use major version 0.
 
+## 0.3.0
+
+- Versioned GitHub Releases with five platform installers, checksums and upgrade
+  instructions, published only after every build and installer check passes.
+
+- Quick todo capture from any view, with Ctrl/Cmd+Shift+Enter as a shortcut.
+- Send a task to any document or the automatic Quick inbox, with optional notes,
+  dates, priority, tags and recurrence. Captures appear in Agenda immediately.
+- Saving keeps the current view open and offers a link to the task. Concurrent
+  captures preserve existing edits; retrying a capture does not duplicate it.
+
 ## 0.2.0
 
 - Repeating tasks with daily, weekly, monthly and yearly intervals. Choose a fixed

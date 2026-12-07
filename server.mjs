@@ -5,6 +5,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { Store } from './lib/store.mjs';
+import { captureTask } from './lib/quick-task.mjs';
 import { newDocument } from './lib/model.mjs';
 import { CodeRunner } from './lib/code-runner.mjs';
 import { exportArchive, importArchive, archiveLimits } from './lib/archive.mjs';
@@ -60,6 +61,7 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
         const id = slug + '-' + randomBytes(4).toString('hex') + '.borg';
         return send(201, { ...await store.save(id, doc, null), document: doc });
       }
+      if (route === '/api/tasks/quick' && req.method === 'POST') return send(201, await captureTask(store, JSON.parse((await readBody(128*1024)).toString())));
       if (route === '/api/tasks/batch' && req.method === 'POST') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.batchTasks(body.groups, body.status)); }
       if (route === '/api/trash' && req.method === 'GET') return send(200, await store.listTrash());
       if (route.startsWith('/api/trash/') && req.method === 'POST') {
