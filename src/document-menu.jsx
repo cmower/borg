@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FileText, Pencil, Copy, Download, Trash2, RotateCcw, X } from 'lucide-react';
+import { FileText, Pencil, Copy, Download, Trash2, RotateCcw, X, Pin, PinOff, ArrowUp, ArrowDown } from 'lucide-react';
 
 export function DocumentMenu({ menu, close, action }) {
   const ref = useRef();
@@ -30,7 +30,7 @@ export function DocumentMenu({ menu, close, action }) {
   }
   return <div ref={ref} className="document-menu" role="menu" aria-label={`Actions for ${menu.file.title}`} style={position} onKeyDown={key} onContextMenu={e=>e.preventDefault()}>
     <div className="menu-document-title">{menu.file.title}</div>
-    {[["open","Open",FileText],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["trash","Move to Trash",Trash2]].map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
+    {[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["trash","Move to Trash",Trash2]].map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
   </div>;
 }
 
@@ -54,10 +54,19 @@ export function RenameDialog({ file, close, save }) {
   </form></div>;
 }
 
-export function TrashView({ entries, errors, restore, busy, loading, query }) {
+export function TrashView({ entries, errors, restore, remove, busy, loading, query }) {
   const visible=entries.filter(e=>(e.title+' '+e.originalId).toLowerCase().includes(query.toLowerCase()));
-  return <main className="agenda trash-view"><div className="agenda-heading"><div><div className="eyebrow">ROOM TO CHANGE YOUR MIND</div><h1>Trash<span>.</span></h1><p>Deleted documents stay here until you restore them.</p></div></div>
+  return <main className="agenda trash-view"><div className="agenda-heading"><div><div className="eyebrow">ROOM TO CHANGE YOUR MIND</div><h1>Trash<span>.</span></h1><p>Restore a document, or delete it permanently.</p></div></div>
     {errors.length>0&&<p className="dialog-error" role="alert">Some entries could not be read. Their files are untouched.</p>}
-    {loading?<p role="status">Loading Trash…</p>:visible.length?visible.map(entry=><div className="trash-row" key={entry.trashId}><FileText size={22}/><div><strong>{entry.title}</strong><span>{entry.originalId}</span><small>Moved to Trash {new Date(entry.deletedAt).toLocaleString()}</small></div><button className="primary" disabled={busy} onClick={()=>restore(entry.trashId)}><RotateCcw size={16}/>Restore</button></div>):<div className="empty"><Trash2 size={36}/><h2>{query?'No matching documents.':'Nothing in Trash.'}</h2><p>Use a document’s menu to move it here.</p></div>}
+    {loading?<p role="status">Loading Trash…</p>:visible.length?visible.map(entry=><div className="trash-row" key={entry.trashId}><FileText size={22}/><div><strong>{entry.title}</strong><span>{entry.originalId}</span><small>Moved to Trash {new Date(entry.deletedAt).toLocaleString()}</small></div><button className="primary" disabled={busy} onClick={()=>restore(entry.trashId)}><RotateCcw size={16}/>Restore</button><button className="delete-permanently" disabled={busy} onClick={()=>remove(entry)}><Trash2 size={16}/>Delete permanently</button></div>):<div className="empty"><Trash2 size={36}/><h2>{query?'No matching documents.':'Nothing in Trash.'}</h2><p>Use a document’s menu to move it here.</p></div>}
   </main>;
+}
+
+export function DeleteDocumentDialog({entry,close,remove}) {
+  const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  async function submit(event){event.preventDefault();setSaving(true);try{await remove(entry);close();}catch(e){setError(e.message);}finally{setSaving(false);}}
+  return <div className="modal-backdrop"><form className="modal delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-document-title" aria-describedby="delete-document-description" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
+    <h2 id="delete-document-title">Delete permanently?</h2><p id="delete-document-description">“{entry.title}” and its saved history will be deleted. This cannot be undone. Shared images are kept.</p>
+    {error&&<p role="alert" className="dialog-error">{error}</p>}<div className="dialog-actions"><button autoFocus type="button" disabled={saving} onClick={close}>Cancel</button><button className="danger-primary" disabled={saving}>{saving?'Deleting…':'Delete permanently'}</button></div>
+  </form></div>;
 }

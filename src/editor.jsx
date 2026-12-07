@@ -6,6 +6,7 @@ import Placeholder from '@tiptap/extension-placeholder';
 import TextAlign from '@tiptap/extension-text-align';
 import { LinkDialog } from './link-dialog';
 import { linkedDocument } from '../lib/links.mjs';
+import { BorgCodeBlock } from './code-block';
 import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 
 const FigureOffsetContext = createContext(0);
@@ -51,7 +52,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },

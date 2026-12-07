@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { Store } from './lib/store.mjs';
 import { newDocument } from './lib/model.mjs';
+import { CodeRunner } from './lib/code-runner.mjs';
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg') } = {}) {
   const store = new Store(root); await store.init(); const token = randomBytes(32).toString('hex');
+  const runner = new CodeRunner();
   const server = http.createServer(async (req, res) => {
     const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); };
     res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('Referrer-Policy','no-referrer');
@@ -29,6 +31,15 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid });
       if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: '0.1.0' });
       if (route === '/api/documents' && req.method === 'GET') return send(200, await store.list());
+      if (route === '/api/workspace' && req.method === 'PUT') {const body=JSON.parse((await readBody()).toString());return send(200,await store.saveWorkspace(body.workspace,body.revision));}
+      if (route.startsWith('/api/code/')) {
+        if(req.headers['x-borg-token']!==token)return send(403,{error:'Reload Borg to reconnect securely.'});
+        if(route==='/api/code/capabilities'&&req.method==='GET')return send(200,await runner.capabilities());
+        if(route==='/api/code/jobs'&&req.method==='POST')return send(202,await runner.start(JSON.parse((await readBody(256*1024)).toString())));
+        const match=route.match(/^\/api\/code\/jobs\/([a-f0-9-]{36})$/);
+        if(match&&req.method==='GET')return send(200,runner.view(runner.get(match[1])));
+        if(match&&req.method==='DELETE')return send(200,runner.stop(match[1]));
+      }
       if (route === '/api/documents' && req.method === 'POST') {
         const body = JSON.parse((await readBody()).toString());
         const doc = body.document || newDocument(body.title || 'Untitled');
@@ -41,6 +52,7 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route.startsWith('/api/trash/') && req.method === 'POST') {
         return send(200, await store.restore(decodeURIComponent(route.slice('/api/trash/'.length))));
       }
+      if (route.startsWith('/api/trash/') && req.method === 'DELETE') {const body=JSON.parse((await readBody()).toString());return send(200,await store.purge(decodeURIComponent(route.slice('/api/trash/'.length)),body.confirm));}
       if (route.startsWith('/api/document/')) {
         const id = decodeURIComponent(route.slice('/api/document/'.length));
         if (req.method === 'GET') return send(200, await store.read(id));
@@ -63,7 +75,7 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       const body = await fs.readFile(target); res.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(body);
     } catch (e) { send(e.status || (e.code === 'ENOENT' ? 404 : e instanceof SyntaxError ? 400 : 500), { error: e.status || e instanceof SyntaxError ? e.message : e.code === 'ENOENT' ? 'File not found.' : 'Borg could not complete this operation. Check that the folder is writable.' }); }
   });
-  server.requestTimeout = 30000; return server;
+  server.requestTimeout = 30000; server.codeRunner=runner;server.on('close',()=>runner.close().catch(()=>{}));return server;
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const server = await createServer(); const port = Number(process.env.PORT || 4318);

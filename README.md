@@ -54,9 +54,12 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 ## Editing
 
 - Right-click a document, or use its three-dot button, to open, rename, duplicate, export, or move it to Trash. Rename changes the display title while keeping the stable filename. Duplicates get new section IDs and share the same local images. Trash has Restore, and a move-to-trash notification offers Undo. Restoring never overwrites another document.
+- Drag a document by its dotted handle to reorder it. The menu also has Move up/down and Pin/Unpin. Pinned documents stay in a separate group at the top; dragging across groups adopts the destination group's pin state. Order and pins are saved in `.workspace.json` inside the document folder, with conflict protection across tabs.
+- Trash offers **Delete permanently** with a confirmation dialog. It deletes that trash entry and its saved history up to the time it was trashed. Images are retained because other documents or histories may share them. Permanent deletion cannot be undone in Borg.
 - Create and rename documents; edits save automatically. **Saved locally** confirms persistence.
 - Rename headings, add sections and subsections, and fold an individual section or the entire outline.
 - Open the sliders beside a heading for task status (`TODO`, `NEXT`, `WAITING`, `DONE`), priority (`A`, `B`, `C`), scheduled date, deadline, and tags.
+- Priority appears beside task status. Tags appear as coloured pills below section headings, including folded sections, and in the agenda. The agenda's tag picker matches any selected tag and combines with priority, date, and text filters. Clear tags restores all tags.
 - Use **Save & close** to finish editing task properties. The panel closes after saving succeeds and stays open if saving fails.
 - In that panel, move a section up/down, nest/unnest it, or delete it. The immediate undo button restores a section operation until the next edit. Text editing has its own undo/redo history.
 - Format text with the toolbar: bold, italic, underline, strike, headings, numbered/bullet lists, quotes, code, links, and dividers. Markdown typing shortcuts work too.
@@ -66,6 +69,22 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 - Search across document text and titles. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document, select several tasks (or Select all) and Mark done, or reopen selected completed tasks. Select all applies to the visible filtered tasks; changing a filter clears the selection. Click the dates/details button to edit a task directly in the agenda. Batch changes save once per document; conflicts are reported and unsuccessful selections are retained.
 
 Agenda dates use the computer's local calendar date. Missed deadlines always have their own section; missed scheduled dates appear separately as Scheduled earlier. Tasks due or scheduled today appear under Today; otherwise the earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; the agenda distinguishes these from missed scheduled dates. Soft red identifies missed deadlines, blue identifies today, and amber identifies dates coming up within the seven-day view. Text labels accompany the colours.
+
+## Code blocks
+
+Use the code-block toolbar button or a fenced-code typing shortcut. Each block has a language selector and Copy button. Highlighting covers Python, C++, C, JavaScript, TypeScript, JSON, shell, CSS, HTML/XML, SQL, YAML, Java, Rust, Go, and Markdown. The language is saved with the code and preserved when importing Org source blocks. Press Tab to indent; use the usual code-block exit shortcut (three Enters at the end) to continue writing.
+
+- **Python** and **JavaScript (Node.js)** have Run.
+- **C++17** and **C11** have Build, Run, and Build & run. Run requires a successful build of the current code; editing the code requires rebuilding. Build artifacts last for this server session, subject to a 30-minute / 20-job cache limit.
+- Other listed languages support highlighting only.
+
+Execution happens only after pressing a code action. Output and errors appear below the block, with Stop while running. Leaving a document or folding away its running block stops that job. Output is temporary and is not saved into `.borg` files. Each snippet runs independently, in its own temporary working directory, without interactive input or state shared with other blocks. Code can use absolute paths when necessary.
+
+**Local execution uses your account's permissions; it is not a security sandbox. Only run code you trust.** Run time is limited to 10 seconds, compilation to 30 seconds, and combined stdout/stderr to 128 KB. Only one code job runs at a time. These are usability limits, not protection against malicious code. Runtime commands use argument arrays without a shell; the existing loopback, origin, and session-token protections also apply to execution endpoints.
+
+Node.js is already required by Borg. Install Python 3 for Python execution; the Windows installation can also find the Python bundled alongside Codex's Node runtime. C/C++ requires GCC or Clang. Missing tools are reported beside the code block; Borg does not download compilers. To choose a specific executable, set `BORG_PYTHON`, `BORG_CXX`, or `BORG_CC` before starting Borg. These variables take executable paths, not commands with flags. Restart after installing or changing tools.
+
+Highlighting uses [Tiptap CodeBlockLowlight](https://tiptap.dev/docs/editor/extensions/nodes/code-block-lowlight) and lowlight, bundled locally for offline use.
 
 ## Importing old Org files
 
