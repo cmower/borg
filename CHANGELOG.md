@@ -4,6 +4,14 @@ Versions use **major.minor.patch**. New compatible features increment the minor
 version; fixes increment the patch version. Breaking changes will be called out
 explicitly in release notes. Development releases currently use major version 0.
 
+## 0.4.1
+
+- Show row and column controls beside the selected table, with a direct Edit table
+  button for captions and further options. Keep options open for successive edits.
+- Save caption changes as you type, preserve cell selections, and allow Undo.
+- Right-click table cells for row, column, caption, and table actions.
+- Simplify the README to installation, launching, and updating on each OS.
+
 ## 0.4.0
 
 - Drag sections above, below or inside other headings; drop onto sidebar documents
