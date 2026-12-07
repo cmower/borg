@@ -14,8 +14,10 @@ async function completed(runner,job){await runner.get(job.id).promise;return run
 test('chooses an installed Python environment and persists custom defaults',async t=>{
   const store=await fixture(t),runner=new CodeRunner({store});t.after(()=>runner.close());
   const caps=await runner.capabilities();if(!caps.python.available){t.skip('Python is not installed');return;}
-  const selected=caps.python.interpreters.at(-1),result=await completed(runner,await runner.start({language:'python',action:'run',pythonInterpreter:selected.path,code:'import sys; print(sys.executable)'}));
-  assert.equal(result.status,'succeeded');assert.ok(result.output.toLowerCase().includes(selected.path.toLowerCase()));
+  const selected=caps.python.interpreters.at(-1),result=await completed(runner,await runner.start({language:'python',action:'run',pythonInterpreter:selected.path,code:'import sys,json; print(json.dumps({"prefix":sys.prefix,"version":sys.version.split()[0]}))'}));
+  assert.equal(result.status,'succeeded');
+  // macOS system shims can report a different sys.executable. Check the chosen environment itself.
+  assert.deepEqual(JSON.parse(result.output.trim()),{prefix:selected.prefix,version:selected.version});
   await assert.rejects(()=>runner.start({language:'python',action:'run',pythonInterpreter:'unregistered-python',code:'print(1)'}),{status:400});
   await assert.rejects(()=>runner.addPython('python --some-argument'),{status:400});await assert.rejects(()=>runner.addPython(process.execPath),{status:400});
   const updated=await runner.addPython('"'+selected.path+'"',true);assert.equal(updated.python.defaultInterpreter,selected.path);
