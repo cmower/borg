@@ -31,3 +31,5 @@ test('imports custom task workflows and heading-free files',()=>{
 test('empty, unicode, skipped levels, invalid dates and CRLF remain valid',()=>{
   for(const text of ['', '#+TITLE: Ελληνικά\r\n*** TODO 测试\r\nDEADLINE: <2026-02-31 Tue>\r\n***** Nested'])validateDocument(parse(text).document);
 });
+
+test('supplied image references do not report an unsupported file link',()=>{const result=importOrg('* Images\n[[file:one.png]]',{images:{'one.png':'/assets-local/'+'a'.repeat(64)+'.png'},makeId:randomUUID});assert.deepEqual(result.warnings,[]);validateDocument(result.document);});
