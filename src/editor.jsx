@@ -1,11 +1,22 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
-import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus } from 'lucide-react';
+import TextAlign from '@tiptap/extension-text-align';
+import { LinkDialog } from './link-dialog';
+import { linkedDocument } from '../lib/links.mjs';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 
-function ImageView({ node, updateAttributes, selected }) {
+const FigureOffsetContext = createContext(0);
+function ImageView({ node, updateAttributes, selected, editor, getPos }) {
+  const offset=useContext(FigureOffsetContext);
+  const [,redraw]=useState(0);
+  useEffect(()=>{const changed=()=>redraw(n=>n+1);editor.on('transaction',changed);return ()=>editor.off('transaction',changed);},[editor]);
+  const caption=typeof node.attrs.caption==='string'?node.attrs.caption.trim():'';
+  const position=getPos();let preceding=0;
+  editor.state.doc.descendants((item,pos)=>{if(pos<position&&item.type.name==='image'&&typeof item.attrs.caption==='string'&&item.attrs.caption.trim())preceding++;});
+  const figureNumber=offset+preceding+1;
   const [width, setWidth] = useState(null); const frame = useRef(); const cleanup = useRef(null);
   useEffect(() => () => cleanup.current?.(), []);
   function start(event, corner) {
@@ -18,21 +29,21 @@ function ImageView({ node, updateAttributes, selected }) {
     cleanup.current = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
   }
-  return <NodeViewWrapper className={'image-node ' + (selected ? 'selected' : '')}>
-    <span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
-      <img src={node.attrs.src} alt={node.attrs.alt || ''} draggable="false"/>
+  return <NodeViewWrapper className={'image-node align-' + (node.attrs.align || 'left') + ' ' + (selected ? 'selected' : '')}>
+    <figure className="image-figure" style={{width:width||node.attrs.width||480}} contentEditable={false}><span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
+      <img src={node.attrs.src} alt={caption || node.attrs.alt || ''} draggable="false"/>
       {['nw','ne','sw','se'].map(c => <button key={c} type="button" className={'resize-handle ' + c} aria-label={`Resize image ${c} corner`} onPointerDown={e => start(e,c)}/>)}
-    </span>
-    {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label>Alt text <input aria-label="Image description" value={node.attrs.alt || ''} onChange={e => updateAttributes({ alt: e.target.value })}/></label></span>}
+    </span>{caption&&<figcaption className="image-caption">Figure {figureNumber}: {caption}</figcaption>}</figure>
+    {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label className="caption-control">Caption <input aria-label="Image caption" placeholder="Optional caption" maxLength={2000} value={node.attrs.caption || ''} onChange={e => updateAttributes({ caption: e.target.value })}/></label></span>}
   </NodeViewWrapper>;
 }
 const ResizableImage = Image.extend({
-  addAttributes() { return { ...this.parent?.(), width: { default: 480 } }; },
+  addAttributes() { return { ...this.parent?.(), width: { default: 480 }, align: { default: 'left', parseHTML: element=>element.getAttribute('data-align')||'left', renderHTML: attributes=>({'data-align':attributes.align}) }, caption: { default: '', parseHTML: element=>element.getAttribute('data-caption')||'', renderHTML: attributes=>attributes.caption?{'data-caption':attributes.caption}:{} } }; },
   addNodeView() { return ReactNodeViewRenderer(ImageView); },
 });
 
-export function RichEditor({ section, onChange, onActive, upload, onError }) {
-  const latest = useRef({ onChange, onActive, upload, onError }); latest.current = { onChange, onActive, upload, onError };
+export function RichEditor({ section, onChange, onActive, upload, onError, figureOffset=0, onNavigate }) {
+  const latest = useRef({ onChange, onActive, upload, onError, onNavigate }); latest.current = { onChange, onActive, upload, onError, onNavigate };
   async function insertFiles(editor, files) {
     for (const file of files) {
       try { const src = await latest.current.upload(file); if (!editor.isDestroyed) editor.chain().focus().setImage({ src, alt: file.name === 'image.png' ? '' : file.name, width: 480 }).run(); }
@@ -40,10 +51,14 @@ export function RichEditor({ section, onChange, onActive, upload, onError }) {
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: { openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    extensions: [StarterKit.configure({ link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
+      handleClick(view, pos, event) {
+        const anchor=event.target.closest?.('a');const id=linkedDocument(anchor?.getAttribute('href'));
+        if(id){event.preventDefault();latest.current.onNavigate?.(id);return true;}return false;
+      },
       handlePaste(view, event) {
         const files = [...(event.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
         if (files.length) { event.preventDefault(); insertFiles(editor, files); return true; } return false;
@@ -62,22 +77,25 @@ export function RichEditor({ section, onChange, onActive, upload, onError }) {
     onFocus: ({ editor }) => latest.current.onActive(editor),
   }, [section.id]);
   useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
-  return <EditorContent editor={editor}/>;
+  return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/></FigureOffsetContext.Provider>;
 }
 
-export function Toolbar({ editor, upload, onError }) {
-  const [, redraw] = useState(0); const picker = useRef();
+export function Toolbar({ editor, upload, onError, documents=[] }) {
+  const [, redraw] = useState(0); const picker = useRef(); const [linkEditor,setLinkEditor]=useState(null);
   useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
   const ready = editor && !editor.isDestroyed;
   const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
-  return <div className="toolbar" role="toolbar" aria-label="Text formatting">
+  const align = value => { const chain=editor.chain().focus(); if(editor.isActive('image'))chain.updateAttributes('image',{align:value}).run();else chain.setTextAlign(value).run(); };
+  const alignment = ready ? editor.isActive('image') ? editor.getAttributes('image').align||'left' : editor.isActive({textAlign:'center'})?'center':editor.isActive({textAlign:'right'})?'right':'left' : null;
+  return <><div className="toolbar" role="toolbar" aria-label="Text formatting">
     <select aria-label="Text style" disabled={!ready} value={ready && editor.isActive('heading') ? 'h'+editor.getAttributes('heading').level : 'p'} onChange={e => e.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({level:Number(e.target.value.slice(1))}).run()}><option value="p">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option></select><span className="divider"/>
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
+    {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
     {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
-    <button aria-label="Add link" title="Add link" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={() => { const url = window.prompt('Link URL (leave empty to remove)', editor.getAttributes('link').href || 'https://'); if (url === null) return; if (!url) editor.chain().focus().unsetLink().run(); else if (/^(https?:\/\/|mailto:)/i.test(url)) editor.chain().focus().extendMarkRange('link').setLink({href:url}).run(); else onError('Use an https://, http://, or mailto: link.'); }}><Link size={18}/></button>
+    <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
     {action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
     <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={async e=>{ const target = editor; for (const file of e.target.files) { try { const src = await upload(file); if (!target.isDestroyed) target.chain().focus().setImage({src,alt:file.name,width:480}).run(); } catch(err) { onError(err.message); } } e.target.value=''; }}/>
     <span className="toolbar-hint">Make room for your ideas.</span>
-  </div>;
+  </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} close={()=>setLinkEditor(null)}/>}</>;
 }

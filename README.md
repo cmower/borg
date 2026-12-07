@@ -53,17 +53,19 @@ Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already
 
 ## Editing
 
+- Right-click a document, or use its three-dot button, to open, rename, duplicate, export, or move it to Trash. Rename changes the display title while keeping the stable filename. Duplicates get new section IDs and share the same local images. Trash has Restore, and a move-to-trash notification offers Undo. Restoring never overwrites another document.
 - Create and rename documents; edits save automatically. **Saved locally** confirms persistence.
 - Rename headings, add sections and subsections, and fold an individual section or the entire outline.
 - Open the sliders beside a heading for task status (`TODO`, `NEXT`, `WAITING`, `DONE`), priority (`A`, `B`, `C`), scheduled date, deadline, and tags.
 - Use **Save & close** to finish editing task properties. The panel closes after saving succeeds and stays open if saving fails.
 - In that panel, move a section up/down, nest/unnest it, or delete it. The immediate undo button restores a section operation until the next edit. Text editing has its own undo/redo history.
 - Format text with the toolbar: bold, italic, underline, strike, headings, numbered/bullet lists, quotes, code, links, and dividers. Markdown typing shortcuts work too.
-- Paste screenshots or images copied with a website's **Copy image** command. Or use the image button and file drag-and-drop. Select an image to expose its four corner handles, numeric width, and alt text. PNG, JPEG, GIF, and WebP up to 12 MB are supported. The original image is retained; resizing changes its displayed width only.
+- Paste screenshots or images copied with a website's **Copy image** command. Or use the image button and file drag-and-drop. Select an image to expose its four corner handles, numeric width, and an optional caption. Captions render as **Figure N: caption** and are numbered in document order, including folded sections; images without captions are not numbered. The left/centre/right icons align the selected image, or selected text. Existing image alternative text remains available for accessibility; captions are used as the accessible description when present. PNG, JPEG, GIF, and WebP up to 12 MB are supported. The original image is retained; resizing changes its displayed width only.
+- Links appear blue and underlined. Click a website link to open a new tab. The link dialog accepts addresses such as `google.com` and can also select another Borg document; those links open inside Borg and use stable filenames so renaming a document does not break them. Paste a Borg `/#document=...` URL to open a particular document in a new tab.
 - `Ctrl/Cmd+B`, `I`, `U`: formatting. `Ctrl/Cmd+K`: link. `Ctrl/Cmd+S`: save now. `Ctrl/Cmd+Z`: undo text.
-- Search across document text and titles. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document or mark it done in the agenda.
+- Search across document text and titles. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document, select several tasks (or Select all) and Mark done, or reopen selected completed tasks. Select all applies to the visible filtered tasks; changing a filter clears the selection. Click the dates/details button to edit a task directly in the agenda. Batch changes save once per document; conflicts are reported and unsuccessful selections are retained.
 
-Agenda dates use the computer's local calendar date. The earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; an agenda group can also include missed scheduled dates.
+Agenda dates use the computer's local calendar date. Missed deadlines always have their own section; missed scheduled dates appear separately as Scheduled earlier. Tasks due or scheduled today appear under Today; otherwise the earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; the agenda distinguishes these from missed scheduled dates. Soft red identifies missed deadlines, blue identifies today, and amber identifies dates coming up within the seven-day view. Text labels accompany the colours.
 
 ## Importing old Org files
 
@@ -105,7 +107,7 @@ npm run build
 npm run build:icon
 ```
 
-The tests cover Org migration, metadata, images, preservation of unsupported content, file validation, traversal/link rejection, backups, concurrent saves, image deduplication, and local HTTP access controls.
+The tests cover document Trash/restore, batch task completion, caption numbering, agenda date grouping, Org migration, metadata, images, preservation of unsupported content, file validation, traversal/link rejection, backups, concurrent saves, image deduplication, and local HTTP access controls.
 
 The local server serves `dist/`. For frontend iteration, rebuild and reload; this keeps the app and its protected file API on the same origin.
 

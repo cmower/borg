@@ -1,8 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2 } from 'lucide-react';
+import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2, MoreHorizontal } from 'lucide-react';
 import { RichEditor, Toolbar } from './editor';
 import { ImportDialog } from './importer';
+import { DocumentMenu, RenameDialog, TrashView } from './document-menu';
+import { figureOffsets } from '../lib/figures.mjs';
+import { AgendaTaskDialog } from './agenda-task-dialog';
+import { taskTone, groupTasks } from '../lib/agenda.mjs';
 import './styles.css';
 
 const emptyBody = () => ({ type:'doc', content:[{type:'paragraph'}] });
@@ -20,6 +24,9 @@ function App() {
   const [view,setView] = useState('documents'), [query,setQuery] = useState(''), [status,setStatus] = useState('Loading…'), [error,setError] = useState('');
   const [editor,setEditor] = useState(null), [sidebar,setSidebar] = useState(true), [help,setHelp] = useState(false), [epoch,setEpoch] = useState(0), [scope,setScope] = useState('week');
   const [taskFilter,setTaskFilter] = useState('all'), [undo,setUndo] = useState(null), [busy,setBusy] = useState(false), [newTitle,setNewTitle] = useState(null), [importing,setImporting] = useState(false);
+  const [menu,setMenu]=useState(null), [renaming,setRenaming]=useState(null), [trash,setTrash]=useState([]), [trashErrors,setTrashErrors]=useState([]), [trashLoading,setTrashLoading]=useState(false), [notice,setNotice]=useState(null), [selectedTasks,setSelectedTasks]=useState([]);
+  const [taskEditing,setTaskEditing]=useState(null);
+  const actionLock=useRef(false);
   const state = useRef(null), dirty = useRef(false), generation = useRef(0), pending = useRef(null), timer = useRef(), configRef = useRef(), importPicker = useRef();
   configRef.current = config;
   const draftKey = id => "borg-draft:" + (configRef.current?.root || "") + ":" + id;
@@ -28,7 +35,7 @@ function App() {
     const value = await res.json(); if(!res.ok) throw Object.assign(new Error(value.error),{status:res.status}); return value;
   };
   async function refresh() { const result = await api('/api/documents'); setLibrary(result.documents); setFileErrors(result.errors); }
-  function apply(value) { state.current=value; setCurrent(value); }
+  function apply(value) { state.current=value; setCurrent(value); const url=value?'/#document='+encodeURIComponent(value.id):'/'; if(location.pathname+location.hash!==url)window.history.replaceState(null,'',url); }
   async function flush() {
     clearTimeout(timer.current);
     if(pending.current) { await pending.current; if(dirty.current) return flush(); return; }
@@ -62,13 +69,13 @@ function App() {
       await flush(); const next=await api('/api/document/'+encodeURIComponent(id));
       const cached=localStorage.getItem(draftKey(id));
       if(cached) { try { const draft=JSON.parse(cached); if(window.confirm('Recover unsaved edits for this document? Cancel opens the saved disk version.')) { next.document=draft.document; next.revision=draft.revision; dirty.current=true; setStatus('Recovered edits'); } else { localStorage.removeItem(draftKey(id)); } } catch {} }
-      apply(next); setEpoch(n=>n+1); setEditor(null); setView('documents'); setStatus(dirty.current?'Recovered edits':'Saved locally'); setUndo(null);
+      apply(next); window.history.replaceState(null,'','/#document='+encodeURIComponent(next.id)); setEpoch(n=>n+1); setEditor(null); setView('documents'); setStatus(dirty.current?'Recovered edits':'Saved locally'); setUndo(null);
       if(sectionId) { change(doc=>({...doc,sections:mapSections(doc.sections,sectionId,s=>[{...s,collapsed:false}])})); change(doc=>{ const found=locate(doc.sections,sectionId); let parent=found?.parent; while(parent) { parent.collapsed=false; parent=locate(doc.sections,parent.id)?.parent; } return doc; }); setTimeout(()=>document.getElementById('section-'+sectionId)?.scrollIntoView({behavior:'smooth',block:'center'}),100); }
       else if(dirty.current) timer.current=setTimeout(()=>flush().catch(()=>{}),650);
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
   useEffect(()=>{
-    (async()=>{ try { const c=await api('/api/config'); configRef.current=c; setConfig(c); const result=await api('/api/documents'); setLibrary(result.documents); setFileErrors(result.errors); if(result.documents.length) await openDocument(result.documents[0].id); else setStatus('Ready'); } catch(e) { setError(e.message); setStatus('Disconnected'); } })();
+    (async()=>{ try { const c=await api('/api/config'); configRef.current=c; setConfig(c); const result=await api('/api/documents'); setLibrary(result.documents); setFileErrors(result.errors); const requested=new URLSearchParams(location.hash.slice(1)).get('document');if(requested)await openDocument(requested);else if(result.documents.length) await openDocument(result.documents[0].id); else setStatus('Ready'); } catch(e) { setError(e.message); setStatus('Disconnected'); } })();
     const unload=e=>{ if(dirty.current || pending.current) { e.preventDefault(); e.returnValue=''; } };
     window.addEventListener('beforeunload',unload); return ()=>window.removeEventListener('beforeunload',unload);
   },[]);
@@ -94,15 +101,90 @@ function App() {
     });
     setUndo({ document:before, generation:generation.current });
   }
-  async function toggleTask(file,id,status) {
-    try { await flush(); const loaded=await api('/api/document/'+encodeURIComponent(file)); const doc={...loaded.document,sections:mapSections(loaded.document.sections,id,s=>[{...s,status:status==='DONE'?'TODO':'DONE'}])}; const saved=await api('/api/document/'+encodeURIComponent(file),{method:'PUT',body:JSON.stringify({document:doc,revision:loaded.revision})}); if(state.current?.id===file) { apply({...saved,document:doc}); setEpoch(n=>n+1); setEditor(null); } await refresh(); } catch(e) { setError(e.message); }
+
+  function closeMenu(restoreFocus = false) {
+    const target = menu?.target; setMenu(null);
+    if (restoreFocus && target?.isConnected) requestAnimationFrame(()=>target.focus());
   }
+  function showMenu(event,file,atPointer=false) {
+    event.preventDefault();event.stopPropagation();if(busy)return;
+    const target=event.currentTarget.matches('button')?event.currentTarget:event.currentTarget.querySelector('button'), box=event.currentTarget.getBoundingClientRect();
+    setMenu({file,x:atPointer?event.clientX:box.right,y:atPointer?event.clientY:box.bottom,target});
+  }
+  async function refreshTrash(){setTrashLoading(true);try{const result=await api('/api/trash');setTrash(result.entries);setTrashErrors(result.errors);}finally{setTrashLoading(false);}}
+  async function showTrash(){try{await flush();setView('trash');setQuery('');await refreshTrash();}catch(e){setError(e.message);}}
+  async function renameDocument(id,title){
+    if(actionLock.current)throw new Error('Please wait for the current action.');
+    actionLock.current=true;setBusy(true);
+    try{
+      await flush();const loaded=await api('/api/document/'+encodeURIComponent(id));
+      const doc={...loaded.document,title};
+      const saved=await api('/api/document/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify({document:doc,revision:loaded.revision})});
+      if(state.current?.id===id){apply({...saved,document:doc});setEpoch(n=>n+1);setEditor(null);}
+      await refresh();setNotice({message:'Document renamed.'});
+    }finally{actionLock.current=false;setBusy(false);}
+  }
+  async function documentAction(action,file){
+    closeMenu(false);
+    if(action==='open'){await openDocument(file.id);return;}
+    if(action==='rename'){setRenaming({...file,title:state.current?.id===file.id?state.current.document.title:file.title});return;}
+    if(actionLock.current)return;actionLock.current=true;setBusy(true);
+    try{
+      await flush();const loaded=await api('/api/document/'+encodeURIComponent(file.id));
+      if(action==='export')download(file.id.replaceAll('/','-'),loaded.document);
+      if(action==='duplicate'){
+        const doc=structuredClone(loaded.document);doc.title=(doc.title.slice(0,293)+' (copy)').slice(0,300);
+        const renew=items=>items.forEach(item=>{item.id=crypto.randomUUID();renew(item.children);});renew(doc.sections);
+        const next=await api('/api/documents',{method:'POST',body:JSON.stringify({document:doc})});
+        apply(next);setEpoch(n=>n+1);setEditor(null);setUndo(null);setView('documents');setQuery('');setStatus('Saved locally');
+        await refresh();setNotice({message:'Document duplicated.'});
+      }
+      if(action==='trash'){
+        const result=await api('/api/document/'+encodeURIComponent(file.id),{method:'DELETE',body:JSON.stringify({revision:loaded.revision})});
+        if(state.current?.id===file.id){apply(null);window.history.replaceState(null,'','/');setEditor(null);setUndo(null);setEpoch(n=>n+1);setStatus('Saved locally');}
+        localStorage.removeItem(draftKey(file.id));setSelectedTasks(items=>items.filter(item=>item.file!==file.id));
+        await refresh();setNotice({message:'“'+loaded.document.title+'” moved to Trash.',trashId:result.trashId});
+      }
+    }catch(e){setError(e.message);}finally{actionLock.current=false;setBusy(false);}
+  }
+  async function restoreDocument(trashId){
+    if(actionLock.current)return;actionLock.current=true;setBusy(true);
+    try{await flush();const restored=await api('/api/trash/'+encodeURIComponent(trashId),{method:'POST'});await refresh();if(view==='trash')await refreshTrash();setNotice({message:'“'+restored.document.title+'” restored.'});}
+    catch(e){setError(e.message);}finally{actionLock.current=false;setBusy(false);}
+  }
+  async function editAgendaTask(task){
+    if(actionLock.current)return;actionLock.current=true;setBusy(true);
+    try{await flush();const loaded=await api('/api/document/'+encodeURIComponent(task.file));const section=flatten(loaded.document.sections).find(s=>s.id===task.id);if(!section||!section.status)throw new Error('This task no longer exists. Refresh the agenda.');setTaskEditing({task:{...task,...section},loaded});}
+    catch(e){setError(e.message);}finally{actionLock.current=false;setBusy(false);}
+  }
+  async function saveAgendaTask(values){
+    if(actionLock.current)throw new Error('Please wait for the current action.');actionLock.current=true;setBusy(true);
+    try{await flush();const {loaded,task}=taskEditing;const doc={...loaded.document,sections:mapSections(loaded.document.sections,task.id,s=>[{...s,...values}])};const saved=await api('/api/document/'+encodeURIComponent(loaded.id),{method:'PUT',body:JSON.stringify({document:doc,revision:loaded.revision})});if(state.current?.id===loaded.id){apply({...saved,document:doc});setEpoch(n=>n+1);setEditor(null);}await refresh();setNotice({message:'Task updated.'});}
+    finally{actionLock.current=false;setBusy(false);}
+  }
+  const taskKey=t=>JSON.stringify([t.file,t.id]);
+  function selectTask(task,checked){setSelectedTasks(items=>checked?[...items.filter(t=>taskKey(t)!==taskKey(task)),{file:task.file,id:task.id}]:items.filter(t=>taskKey(t)!==taskKey(task)));}
+  async function batchTasks(targetStatus){
+    if(actionLock.current||!selectedTasks.length)return;actionLock.current=true;setBusy(true);
+    try{
+      await flush();
+      const groups=[...Map.groupBy(selectedTasks,t=>t.file)].map(([id,tasks])=>({id,revision:state.current?.id===id?state.current.revision:library.find(f=>f.id===id)?.revision,sectionIds:tasks.map(t=>t.id)}));
+      const result=await api('/api/tasks/batch',{method:'POST',body:JSON.stringify({groups,status:targetStatus})});
+      const success=new Set(result.updated.map(taskKey));setSelectedTasks(items=>items.filter(t=>!success.has(taskKey(t))));
+      if(result.updated.some(t=>t.file===state.current?.id)){const refreshed=await api('/api/document/'+encodeURIComponent(state.current.id));apply(refreshed);setEpoch(n=>n+1);setEditor(null);}
+      await refresh();setNotice({message:result.updated.length+' task'+(result.updated.length===1?'':'s')+(targetStatus==='DONE'?' marked done.':' reopened.')});
+      if(result.errors.length)setError(result.errors.map(e=>e.id+': '+e.message).join(' '));
+    }catch(e){setError(e.message);}finally{actionLock.current=false;setBusy(false);}
+  }
+  useEffect(()=>{setSelectedTasks([]);},[scope,query,taskFilter,view]);
+  const figureStarts=figureOffsets(current?.document.sections||[]);
   const sections=current?flatten(current.document.sections):[];
   const tasks=library.flatMap(file=>file.tasks.map(t=>({...t,file:file.id,fileTitle:file.title})));
-  const today=localDate(), weekEnd=localDate(new Date(Date.now()+6*86400000));
+  const today=localDate(), weekEnd=localDate(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()+6));
   const allOpen=tasks.filter(t=>t.status!=='DONE');
   const visibleTasks=tasks.filter(t=>(scope==='done'?t.status==='DONE':t.status!=='DONE') && (taskFilter==='all'||t.priority===taskFilter) && (!query||[t.title,t.fileTitle,...t.tags].join(' ').toLowerCase().includes(query.toLowerCase())) && (scope==='today'?taskDate(t)&&taskDate(t)<=today:scope==='week'?taskDate(t)&&taskDate(t)<=weekEnd:scope==='unscheduled'?!taskDate(t):true)).sort((a,b)=>(taskDate(a)||'9999').localeCompare(taskDate(b)||'9999')||(a.priority||'Z').localeCompare(b.priority||'Z'));
-  const groups=Map.groupBy(visibleTasks,t=>scope==='done'?'Completed':!taskDate(t)?'No date':taskDate(t)<today?'Overdue':taskDate(t)===today?'Today':new Date(taskDate(t)+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}));
+  const groups=groupTasks(visibleTasks,today);
+  const groupLabel=label=>/^\d{4}-\d{2}-\d{2}$/.test(label)?new Date(label+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}):label;
   const visibleFiles=library.filter(f=>!query || (f.title+' '+f.text).toLowerCase().includes(query.toLowerCase()));
   return <div className={'app '+(!sidebar?'sidebar-hidden':'')}>
     <aside className="sidebar">
@@ -111,40 +193,46 @@ function App() {
       <nav className="main-nav"><button className={view==='documents'?'active':''} onClick={()=>setView('documents')}><BookOpen size={19}/>Documents<span>{library.length}</span></button><button className={view==='agenda'?'active':''} onClick={async()=>{try{await flush();setView('agenda');setQuery('');}catch{}}}><CalendarDays size={19}/>Agenda<span>{allOpen.length}</span></button></nav>
       <label className="search"><Search size={17}/><input placeholder="Find anything…" aria-label="Search documents and tasks" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button aria-label="Clear search" onClick={()=>setQuery('')}><X size={14}/></button>}</label>
       <div className="file-heading"><span>DOCUMENTS</span><button aria-label="New document" title="New document" onClick={()=>setNewTitle('')}><Plus size={18}/></button></div>
-      <div className="file-list">{visibleFiles.map(file=><button key={file.id} className={'file '+(current?.id===file.id && view==='documents'?'selected':'')} disabled={busy} onClick={()=>openDocument(file.id)}><FileText size={17}/><span>{file.title}</span>{file.tasks.filter(t=>t.status!=='DONE').length>0&&<small>{file.tasks.filter(t=>t.status!=='DONE').length}</small>}</button>)}{!visibleFiles.length&&<p className="small muted">No matching documents.</p>}</div>
+      <div className="file-list">{visibleFiles.map(file=><div key={file.id} className={'file-row '+(current?.id===file.id&&view==='documents'?'selected':'')} onContextMenu={e=>showMenu(e,file,true)} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))showMenu(e,file);}}><button className="file" disabled={busy} onClick={()=>openDocument(file.id)}><FileText size={17}/><span>{file.title}</span>{file.tasks.filter(t=>t.status!=='DONE').length>0&&<small>{file.tasks.filter(t=>t.status!=='DONE').length}</small>}</button><button className="file-menu-button" aria-label={'Actions for '+file.title} aria-haspopup="menu" aria-expanded={menu?.file.id===file.id} disabled={busy} onClick={e=>showMenu(e,file)}><MoreHorizontal size={18}/></button></div>)}{!visibleFiles.length&&<p className="small muted">{query?'No matching documents.':'No documents yet.'}</p>}</div>
       <button className="new-document" onClick={()=>setNewTitle('')}><Plus size={18}/>New document</button>
-      <div className="sidebar-bottom"><div className="local-folder"><FolderOpen size={18}/><div><strong>On your computer</strong><span title={config?.root}>{config?.root || 'Connecting…'}</span></div></div><button onClick={()=>setHelp(true)}><HelpCircle size={17}/>A little help</button><button onClick={()=>setImporting(true)}><Upload size={17}/>Import files</button></div>
+      <div className="sidebar-bottom"><div className="local-folder"><FolderOpen size={18}/><div><strong>On your computer</strong><span title={config?.root}>{config?.root || 'Connecting…'}</span></div></div><button onClick={()=>setHelp(true)}><HelpCircle size={17}/>A little help</button><button onClick={()=>setImporting(true)}><Upload size={17}/>Import files</button><button className={view==='trash'?'trash-link active':'trash-link'} onClick={showTrash}><Trash2 size={17}/>Trash</button></div>
     </aside>
     <div className="main-shell">
-      <header className="topbar"><button className="icon-button" aria-label="Toggle sidebar" onClick={()=>setSidebar(!sidebar)}>{sidebar?<PanelLeftClose size={20}/>:<PanelLeftOpen size={20}/>}</button><div className="breadcrumbs">Workspace <ChevronRight size={14}/><span>{view==='agenda'?'Agenda':current?.document.title || 'Documents'}</span></div><span className={'save-status '+(status.includes('Conflict')||status==='Not saved'?'warning':'')} role="status">{status==='Saved locally'&&<Check size={15}/>} {status}</span><button className="icon-button" aria-label="Help and settings" onClick={()=>setHelp(true)}><HelpCircle size={19}/></button></header>
+      <header className="topbar"><button className="icon-button" aria-label="Toggle sidebar" onClick={()=>setSidebar(!sidebar)}>{sidebar?<PanelLeftClose size={20}/>:<PanelLeftOpen size={20}/>}</button><div className="breadcrumbs">Workspace <ChevronRight size={14}/><span>{view==='agenda'?'Agenda':view==='trash'?'Trash':current?.document.title || 'Documents'}</span></div><span className={'save-status '+(status.includes('Conflict')||status==='Not saved'?'warning':'')} role="status">{status==='Saved locally'&&<Check size={15}/>} {status}</span><button className="icon-button" aria-label="Help and settings" onClick={()=>setHelp(true)}><HelpCircle size={19}/></button></header>
       {error&&<div className="error-banner" role="alert"><span>{error}</span>{dirty.current&&<><button onClick={()=>download('recovered-'+current.id.replaceAll('/','-'),current.document)}>Download edits</button><button onClick={()=>flush().catch(()=>{})}>Retry save</button><button onClick={async()=>{ if(window.confirm('Discard unsaved edits and reload from disk? Download your edits first if you want to keep them.')) { dirty.current=false;clearTimeout(timer.current);localStorage.removeItem(draftKey(current.id));setError('');await openDocument(current.id); } }}>Reload disk version</button></>}<button aria-label="Dismiss message" onClick={()=>setError('')}><X size={17}/></button></div>}
       {fileErrors.length>0&&<div className="error-banner">{fileErrors.map(e=>e.id).join(', ')} could not be opened. The original files are untouched.</div>}
-      {view==='documents' ? <>
-        <Toolbar editor={busy?null:editor} upload={upload} onError={setError}/>
+      {notice&&<div className="notice-banner" role="status"><span>{notice.message}</span>{notice.trashId&&<button disabled={busy} onClick={()=>restoreDocument(notice.trashId)}>Undo</button>}<button aria-label="Dismiss notification" onClick={()=>setNotice(null)}><X size={16}/></button></div>}
+      {view==='trash'?<TrashView entries={trash} errors={trashErrors} restore={restoreDocument} busy={busy} loading={trashLoading} query={query}/>:view==='documents' ? <>
+        <Toolbar editor={busy?null:editor} upload={upload} onError={setError} documents={library}/>
         {current?<div className="document-layout"><main className="document" inert={busy?true:undefined} key={current.id+':'+epoch}>
           <div className="document-kicker"><span><FileText size={15}/> DOCUMENT</span><div><button title="Fold or unfold all sections" onClick={()=>{const collapse=sections.some(s=>!s.collapsed); change(doc=>{ const walk=items=>items.map(s=>({...s,collapsed:collapse,children:walk(s.children)})); return {...doc,sections:walk(doc.sections)}; });}}><ChevronsUpDown size={17}/>Fold all</button><button title="Download this document (images remain in your assets folder)" onClick={()=>download(current.id.replaceAll('/','-'),current.document)}><Download size={17}/></button></div></div>
           <input className="document-title" aria-label="Document title" maxLength="300" value={current.document.title} onChange={e=>change(doc=>({...doc,title:e.target.value || 'Untitled'}))}/>
           <div className="document-meta"><span>{sections.length} sections</span><span>{sections.filter(s=>s.status&&s.status!=='DONE').length} open tasks</span><span className="file-name">{current.id}</span></div>
-          <div className="section-list">{current.document.sections.map(s=><Section key={s.id} section={s} depth={0} update={updateSection} change={change} active={setEditor} upload={upload} onError={setError} restructure={restructure} onSave={flush}/>)}</div>
+          <div className="section-list">{current.document.sections.map(s=><Section key={s.id} section={s} depth={0} update={updateSection} change={change} active={setEditor} upload={upload} onError={setError} restructure={restructure} onSave={flush} figureStarts={figureStarts} onNavigate={openDocument}/>)}</div>
           <button className="add-section" onClick={()=>change(doc=>({...doc,sections:[...doc.sections,makeSection()]}))}><Plus size={18}/>Add a section</button>
           {undo && undo.generation===generation.current && <button className="undo-structure" onClick={()=>{change(()=>undo.document);setEpoch(n=>n+1);setUndo(null);}}><Undo2 size={16}/>Undo section change</button>}
           <footer className="document-footer"><img src="/borg.svg" alt=""/>A place for everything on your mind.</footer>
-        </main><aside className="outline"><h3>ON THIS PAGE</h3>{sections.map(s=><button key={s.id} style={{paddingLeft:12+Math.min(s.depth,4)*12}} onClick={()=>{ change(doc=>{ let f=locate(doc.sections,s.id); while(f?.parent) { f.parent.collapsed=false;f=locate(doc.sections,f.parent.id); } return doc; });setTimeout(()=>document.getElementById('section-'+s.id)?.scrollIntoView({behavior:'smooth',block:'center'}),40);}}>{s.status==='DONE'?<Check size={12}/>:<span className="outline-dot"/>}<span>{s.title||'Untitled'}</span></button>)}<div className="outline-note"><span>THINK IN OUTLINES</span><p>Small sections.<br/>Room for big ideas.</p></div></aside></div>:<main className="empty"><BookOpen size={40}/><h1>Your next idea starts here.</h1><button className="primary" onClick={()=>setNewTitle('')}>Create a document</button></main>}
+        </main><aside className="outline"><h3>ON THIS PAGE</h3>{sections.map(s=><button key={s.id} style={{paddingLeft:12+Math.min(s.depth,4)*12}} onClick={()=>{ change(doc=>{ let f=locate(doc.sections,s.id); while(f?.parent) { f.parent.collapsed=false;f=locate(doc.sections,f.parent.id); } return doc; });setTimeout(()=>document.getElementById('section-'+s.id)?.scrollIntoView({behavior:'smooth',block:'center'}),40);}}>{s.status==='DONE'?<Check size={12}/>:<span className="outline-dot"/>}<span>{s.title||'Untitled'}</span></button>)}</aside></div>:<main className="empty"><BookOpen size={40}/><h1>Your next idea starts here.</h1><button className="primary" onClick={()=>setNewTitle('')}>Create a document</button></main>}
       </>:<main className="agenda"><div className="agenda-heading"><div><div className="eyebrow">A LITTLE CLARITY</div><h1>Your agenda<span>.</span></h1><p>What’s next, all in one place.</p></div><span className="today-label"><CalendarDays size={19}/>{new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})}</span></div>
         <div className="stats"><div><span>Open tasks</span><strong>{allOpen.length}</strong></div><div><span>Due today</span><strong>{allOpen.filter(t=>t.deadline===today).length}</strong></div><div><span>Overdue</span><strong className={allOpen.some(t=>t.deadline&&t.deadline<today)?'overdue':''}>{allOpen.filter(t=>t.deadline&&t.deadline<today).length}</strong></div><div><span>Completed</span><strong>{tasks.filter(t=>t.status==='DONE').length}</strong></div></div>
         <div className="agenda-filters"><div className="tabs">{[['today','Today'],['week','Next 7 days'],['all','All tasks'],['unscheduled','No date'],['done','Done']].map(([id,label])=><button key={id} aria-pressed={scope===id} onClick={()=>setScope(id)}>{label}</button>)}</div><select aria-label="Filter by priority" value={taskFilter} onChange={e=>setTaskFilter(e.target.value)}><option value="all">All priorities</option><option value="A">A · High</option><option value="B">B · Medium</option><option value="C">C · Low</option></select></div>
-        {[...groups].map(([label,items])=><section className="agenda-group" key={label}><h2 className={label==='Overdue'?'overdue':''}>{label}<span>{items.length}</span></h2>{items.map(t=><div className="task-row" key={t.file+t.id}><button className="task-check" aria-label={(t.status==='DONE'?'Reopen ':'Complete ')+t.title} onClick={()=>toggleTask(t.file,t.id,t.status)}>{t.status==='DONE'?<CheckCheck size={22}/>:<Circle size={22}/>}</button><button className="task-name" onClick={()=>openDocument(t.file,t.id)}><strong className={t.status==='DONE'?'done-text':''}>{t.title}</strong><span><FileText size={13}/>{t.fileTitle}{t.tags.map(tag=><em key={tag}>#{tag}</em>)}</span></button>{t.priority&&<span className={'priority priority-'+t.priority}>{t.priority}</span>}<span className={'status-badge status-'+t.status}>{t.status}</span><div className="task-dates">{t.deadline&&<span className={t.deadline<today&&t.status!=='DONE'?'overdue':''}>Due {prettyDate(t.deadline)}</span>}{t.scheduled&&<small>Scheduled {prettyDate(t.scheduled)}</small>}</div></div>)}</section>)}
+        <div className="agenda-legend" aria-label="Task date colours"><span className="legend-overdue">Missed deadline</span><span className="legend-today">Today</span><span className="legend-soon">Due or scheduled within 7 days</span></div>
+        <div className="batch-toolbar"><label><input type="checkbox" aria-label="Select all visible tasks" disabled={busy||!visibleTasks.length} checked={visibleTasks.length>0&&visibleTasks.every(t=>selectedTasks.some(s=>taskKey(s)===taskKey(t)))} ref={el=>{if(el)el.indeterminate=visibleTasks.some(t=>selectedTasks.some(s=>taskKey(s)===taskKey(t)))&&!visibleTasks.every(t=>selectedTasks.some(s=>taskKey(s)===taskKey(t)));}} onChange={e=>setSelectedTasks(e.target.checked?visibleTasks.map(t=>({file:t.file,id:t.id})):[])}/>Select all</label><span>{selectedTasks.length?selectedTasks.length+' selected':visibleTasks.length+' tasks'}</span>{selectedTasks.length>0&&<><button className="batch-clear" disabled={busy} onClick={()=>setSelectedTasks([])}>Clear</button><button className="primary" disabled={busy} onClick={()=>batchTasks(scope==='done'?'TODO':'DONE')}><CheckCheck size={17}/>{busy?'Saving…':scope==='done'?'Reopen selected':'Mark done'}</button></>}</div>
+        {[...groups].map(([label,items])=><section className="agenda-group" key={label}><h2 className={label==='Missed deadlines'?'overdue':''}>{groupLabel(label)}<span>{items.length}</span></h2>{items.map(t=><div className={'task-row timing-'+taskTone(t,today,weekEnd)+' '+(selectedTasks.some(s=>taskKey(s)===taskKey(t))?'task-selected':'')} key={taskKey(t)}><input className="task-select" type="checkbox" aria-label={'Select task '+t.title} disabled={busy} checked={selectedTasks.some(s=>taskKey(s)===taskKey(t))} onChange={e=>selectTask(t,e.target.checked)}/><button className="task-name" onClick={()=>openDocument(t.file,t.id)}><strong className={t.status==='DONE'?'done-text':''}>{t.title}</strong><span><FileText size={13}/>{t.fileTitle}{t.tags.map(tag=><em key={tag}>#{tag}</em>)}</span></button>{t.priority&&<span className={'priority priority-'+t.priority}>{t.priority}</span>}<span className={'status-badge status-'+t.status}>{t.status}</span><button className="task-dates" aria-label={'Edit dates and details for '+t.title} title="Edit task" disabled={busy} onClick={()=>editAgendaTask(t)}>{t.deadline&&<span>{t.deadline===today?'Due today':'Due '+prettyDate(t.deadline)}</span>}{t.scheduled&&<small>{t.scheduled===today?'Scheduled today':'Scheduled '+prettyDate(t.scheduled)}</small>}{!t.deadline&&!t.scheduled&&<span>Add dates</span>}<Settings2 size={15}/></button></div>)}</section>)}
         {!visibleTasks.length&&<div className="empty agenda-empty"><CheckCheck size={38}/><h2>A little breathing room.</h2><p>No tasks in this view. Add a TODO to any section to get started.</p></div>}
       </main>}
     </div>
     <input ref={importPicker} type="file" accept=".borg,application/json" hidden onChange={async e=>{try{const file=e.target.files[0];if(file){if(file.size>12*1024*1024)throw new Error('Document exceeds 12 MB.'); await createDocument(null,JSON.parse(await file.text()));}}catch(err){setError(err.message);}e.target.value='';}}/>
+    {menu&&<DocumentMenu menu={menu} close={closeMenu} action={documentAction}/>}
+    {taskEditing&&<AgendaTaskDialog task={taskEditing.task} close={()=>setTaskEditing(null)} save={saveAgendaTask}/>}
+    {renaming&&<RenameDialog file={renaming} close={()=>setRenaming(null)} save={renameDocument}/>}
     {importing&&<ImportDialog close={()=>setImporting(false)} upload={upload} create={async doc=>{const result=await createDocument(null,doc);if(!result)throw new Error("Could not save the imported document. See the message in Borg.");}}/>}
     {newTitle!==null&&<div className="modal-backdrop" onClick={()=>setNewTitle(null)}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="new-title" onClick={e=>e.stopPropagation()} onSubmit={e=>{e.preventDefault();createDocument(newTitle.trim()||'Untitled');}}><button type="button" className="modal-close" aria-label="Close" onClick={()=>setNewTitle(null)}><X/></button><div className="eyebrow">A FRESH PAGE</div><h2 id="new-title">What’s on your mind?</h2><label>Document name<input autoFocus placeholder="Projects, daily notes, a new idea…" value={newTitle} maxLength="300" onChange={e=>setNewTitle(e.target.value)}/></label><button className="primary" disabled={busy} type="submit">Create document</button></form></div>}
-    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Back up the whole folder to include images. Downloads contain the document only; importing assumes its assets are already in this folder.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
+    {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src="/borg.svg" width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2><p>Your familiar outline, with a little more space to think.</p><h3>Write, organise, repeat.</h3><p>Click a heading to rename it. Fold sections with the chevron. Use the sliders beside a heading for task status, dates, tags, and priority. Move, nest, or delete sections from that panel.</p><h3>Pictures belong here, too.</h3><p>Paste a screenshot or use “Copy image” on a website, then paste into a section. You can also drop an image file. Click it and drag a corner, or enter a width. Add an optional caption to display Figure 1, Figure 2, and so on. Use the alignment icons for text or a selected image. The link button can link to a website or another Borg document. Images stay in the local assets folder.</p><h3>A few familiar shortcuts</h3><p><kbd>Ctrl B</kbd> bold · <kbd>Ctrl I</kbd> italic · <kbd>Ctrl K</kbd> link · <kbd>Ctrl S</kbd> save · <kbd>Ctrl Z</kbd> undo text. Type <code>- </code> for a list or <code>&gt; </code> for a quote.</p><h3>Your files, your computer.</h3><p className="folder-path">{config?.root}</p><p>Changes save automatically. Borg retains the last 20 saved versions of each document in <code>.history</code>. Back up the whole folder to include images. Downloads contain the document only; importing assumes its assets are already in this folder.</p><p>To use another folder, launch with <code>-DataDir "D:\Notes"</code> or set <code>BORG_HOME</code> before starting the server. Restart Borg after changing folders.</p><button className="primary" onClick={()=>setHelp(false)}>Make yourself at home</button></div></div>}
   </div>;
 }
 
-function Section({section:s,depth,update,change,active,upload,onError,restructure,onSave}) {
+function Section({section:s,depth,update,change,active,upload,onError,restructure,onSave,figureStarts,onNavigate}) {
   const [properties,setProperties]=useState(false), [saving,setSaving]=useState(false);
   async function saveAndClose() {
     setSaving(true);
@@ -161,7 +249,7 @@ function Section({section:s,depth,update,change,active,upload,onError,restructur
       <div className="section-actions"><button aria-label={'Add subsection to '+s.title} title="Add subsection" disabled={depth>=16} onClick={()=>update(s.id,{collapsed:false,children:[...s.children,makeSection()]})}><Plus size={17}/></button><button aria-label={'Properties for '+s.title} title="Task and section properties" aria-expanded={properties} onClick={()=>setProperties(!properties)}><Settings2 size={17}/></button></div>
     </div>
     {properties&&<div className="properties" aria-busy={saving}><div className="property-grid"><label>Status<select value={s.status} onChange={e=>update(s.id,{status:e.target.value})}><option value="">Note</option>{['TODO','NEXT','WAITING','DONE'].map(v=><option key={v}>{v}</option>)}</select></label><label>Priority<select value={s.priority} onChange={e=>update(s.id,{priority:e.target.value})}><option value="">None</option><option value="A">A · High</option><option value="B">B · Medium</option><option value="C">C · Low</option></select></label><label>Deadline<input type="date" value={s.deadline} onChange={e=>update(s.id,{deadline:e.target.value})}/></label><label>Scheduled<input type="date" value={s.scheduled} onChange={e=>update(s.id,{scheduled:e.target.value})}/></label></div><label className="tags-input">Tags <input placeholder="work, ideas, personal" value={s.tags.join(', ')} onChange={e=>update(s.id,{tags:e.target.value.split(',').slice(0,30).map(t=>t.trim().slice(0,100))})}/></label><div className="structure-actions"><button onClick={()=>restructure(s.id,'up')}><ArrowUp size={15}/>Move up</button><button onClick={()=>restructure(s.id,'down')}><ArrowDown size={15}/>Move down</button><button disabled={depth>=16} onClick={()=>restructure(s.id,'indent')}><IndentIncrease size={15}/>Nest</button><button disabled={!depth} onClick={()=>restructure(s.id,'outdent')}><IndentDecrease size={15}/>Unnest</button><button className="danger" onClick={()=>{if(window.confirm('Delete this section and its subsections? You can undo immediately afterwards.'))restructure(s.id,'delete');}}><Trash2 size={15}/>Delete</button></div><div className="properties-footer"><button className="primary save-properties" disabled={saving} onClick={saveAndClose}><Check size={16}/>{saving ? 'Saving…' : 'Save & close'}</button></div></div>}
-    {!s.collapsed&&<div className="section-body"><RichEditor section={s} onChange={body=>update(s.id,{body})} onActive={active} upload={upload} onError={onError}/>{s.children.length>0&&<div className="nested-sections">{s.children.map(child=><Section key={child.id} section={child} depth={depth+1} update={update} change={change} active={active} upload={upload} onError={onError} restructure={restructure} onSave={onSave}/>)}</div>}</div>}
+    {!s.collapsed&&<div className="section-body"><RichEditor figureOffset={figureStarts[s.id]||0} onNavigate={onNavigate} section={s} onChange={body=>update(s.id,{body})} onActive={active} upload={upload} onError={onError}/>{s.children.length>0&&<div className="nested-sections">{s.children.map(child=><Section key={child.id} section={child} depth={depth+1} update={update} change={change} active={active} upload={upload} onError={onError} restructure={restructure} onSave={onSave} figureStarts={figureStarts} onNavigate={onNavigate}/>)}</div>}</div>}
     {s.collapsed&&<button className="folded-summary" onClick={()=>update(s.id,{collapsed:false})}>{s.children.length?`${s.children.length} nested section${s.children.length===1?'':'s'} · `:''}Expand to read</button>}
   </section>;
 }
