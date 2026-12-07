@@ -1,0 +1,83 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
+import Placeholder from '@tiptap/extension-placeholder';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus } from 'lucide-react';
+
+function ImageView({ node, updateAttributes, selected }) {
+  const [width, setWidth] = useState(null); const frame = useRef(); const cleanup = useRef(null);
+  useEffect(() => () => cleanup.current?.(), []);
+  function start(event, corner) {
+    event.preventDefault(); event.stopPropagation();
+    const startX = event.clientX, initial = frame.current.getBoundingClientRect().width;
+    const max = frame.current.closest('.tiptap').clientWidth;
+    let final = initial;
+    const move = e => { final = Math.round(Math.min(max, Math.max(64, initial + (e.clientX - startX) * (corner.includes('w') ? -1 : 1)))); setWidth(final); };
+    const stop = () => { cleanup.current?.(); updateAttributes({ width: final }); setWidth(null); };
+    cleanup.current = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
+  }
+  return <NodeViewWrapper className={'image-node ' + (selected ? 'selected' : '')}>
+    <span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
+      <img src={node.attrs.src} alt={node.attrs.alt || ''} draggable="false"/>
+      {['nw','ne','sw','se'].map(c => <button key={c} type="button" className={'resize-handle ' + c} aria-label={`Resize image ${c} corner`} onPointerDown={e => start(e,c)}/>)}
+    </span>
+    {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label>Alt text <input aria-label="Image description" value={node.attrs.alt || ''} onChange={e => updateAttributes({ alt: e.target.value })}/></label></span>}
+  </NodeViewWrapper>;
+}
+const ResizableImage = Image.extend({
+  addAttributes() { return { ...this.parent?.(), width: { default: 480 } }; },
+  addNodeView() { return ReactNodeViewRenderer(ImageView); },
+});
+
+export function RichEditor({ section, onChange, onActive, upload, onError }) {
+  const latest = useRef({ onChange, onActive, upload, onError }); latest.current = { onChange, onActive, upload, onError };
+  async function insertFiles(editor, files) {
+    for (const file of files) {
+      try { const src = await latest.current.upload(file); if (!editor.isDestroyed) editor.chain().focus().setImage({ src, alt: file.name === 'image.png' ? '' : file.name, width: 480 }).run(); }
+      catch (e) { latest.current.onError(e.message); }
+    }
+  }
+  const editor = useEditor({
+    extensions: [StarterKit.configure({ link: { openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } } }), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    content: section.body,
+    editorProps: {
+      attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
+      handlePaste(view, event) {
+        const files = [...(event.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+        if (files.length) { event.preventDefault(); insertFiles(editor, files); return true; } return false;
+      },
+      handleDrop(view, event) {
+        const files = [...(event.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+        if (files.length) { event.preventDefault(); const pos = view.posAtCoords({ left: event.clientX, top: event.clientY }); if (pos) editor.commands.setTextSelection(pos.pos); insertFiles(editor, files); return true; } return false;
+      },
+      transformPastedHTML(html) {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        doc.querySelectorAll('img').forEach(img => { if (!/^\/assets-local\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/.test(img.getAttribute('src') || '')) { img.remove(); latest.current.onError('To paste a web image, use “Copy image” on the website, or save and drop the image here.'); } });
+        return doc.body.innerHTML;
+      },
+    },
+    onUpdate: ({ editor }) => latest.current.onChange(editor.getJSON()),
+    onFocus: ({ editor }) => latest.current.onActive(editor),
+  }, [section.id]);
+  useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
+  return <EditorContent editor={editor}/>;
+}
+
+export function Toolbar({ editor, upload, onError }) {
+  const [, redraw] = useState(0); const picker = useRef();
+  useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
+  const ready = editor && !editor.isDestroyed;
+  const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
+  return <div className="toolbar" role="toolbar" aria-label="Text formatting">
+    <select aria-label="Text style" disabled={!ready} value={ready && editor.isActive('heading') ? 'h'+editor.getAttributes('heading').level : 'p'} onChange={e => e.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({level:Number(e.target.value.slice(1))}).run()}><option value="p">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option></select><span className="divider"/>
+    {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
+    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
+    <button aria-label="Add link" title="Add link" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={() => { const url = window.prompt('Link URL (leave empty to remove)', editor.getAttributes('link').href || 'https://'); if (url === null) return; if (!url) editor.chain().focus().unsetLink().run(); else if (/^(https?:\/\/|mailto:)/i.test(url)) editor.chain().focus().extendMarkRange('link').setLink({href:url}).run(); else onError('Use an https://, http://, or mailto: link.'); }}><Link size={18}/></button>
+    <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
+    {action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
+    <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={async e=>{ const target = editor; for (const file of e.target.files) { try { const src = await upload(file); if (!target.isDestroyed) target.chain().focus().setImage({src,alt:file.name,width:480}).run(); } catch(err) { onError(err.message); } } e.target.value=''; }}/>
+    <span className="toolbar-hint">Make room for your ideas.</span>
+  </div>;
+}

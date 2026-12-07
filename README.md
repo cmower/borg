@@ -1,0 +1,113 @@
+# Borg — browser org
+
+A local home for notes, outlines, and tasks. Light blue and white, rich text, folding sections, and an agenda, without needing Emacs or a cloud account.
+
+## Start
+
+Requires Node.js **22.12 or newer**, and a modern Chrome, Edge, Firefox, or Safari. Internet access is needed to install development dependencies; the built application runs offline and uses only Node's standard library on the server.
+
+```sh
+npm install
+npm run build
+npm start
+```
+
+Alternatively, use `pnpm install --frozen-lockfile`, then `pnpm build` and `pnpm start`. Dependencies are pinned; the pnpm lockfile is committed.
+
+Open **http://127.0.0.1:4318**. The server binds only to loopback. It must not be exposed through a public reverse proxy.
+
+### Windows desktop
+
+From the app folder:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\create-desktop-shortcut.ps1
+```
+
+Double-click **Borg** on the desktop. `start-borg.ps1` starts a hidden local server and opens Chrome (or your default browser). Reopening the shortcut reuses the running server. On first use it installs dependencies and builds if `dist/` is missing. Logs are under `.cache/`. Closing the browser leaves the local server running; to stop it after your edits are saved:
+
+```powershell
+.\stop-borg.ps1
+```
+
+After updating app code, stop Borg, run `npm install` and `npm run build`, then reopen the shortcut.
+
+The Windows launcher can use Node bundled with Codex, but **Codex is not required**. On another laptop, install Node.js, clone this repository, build, and create the shortcut using the commands above.
+
+## App code and your notes are separate
+
+For this installation:
+
+- App repository: `C:\Users\mower\Documents\borg`
+- Documents and images: `C:\Users\mower\borg`
+
+The cross-platform default is `~/borg`. This folder is not part of the application repository and is never pushed by Borg.
+
+Choose another document folder before starting:
+
+```powershell
+.\start-borg.ps1 -DataDir 'D:\My notes' -Port 4318
+```
+
+Or use `BORG_HOME` and `PORT` environment variables with `npm start`. An already running server must be stopped before switching its folder. You can run a second folder on a different port.
+
+## Editing
+
+- Create and rename documents; edits save automatically. **Saved locally** confirms persistence.
+- Rename headings, add sections and subsections, and fold an individual section or the entire outline.
+- Open the sliders beside a heading for task status (`TODO`, `NEXT`, `WAITING`, `DONE`), priority (`A`, `B`, `C`), scheduled date, deadline, and tags.
+- In that panel, move a section up/down, nest/unnest it, or delete it. The immediate undo button restores a section operation until the next edit. Text editing has its own undo/redo history.
+- Format text with the toolbar: bold, italic, underline, strike, headings, numbered/bullet lists, quotes, code, links, and dividers. Markdown typing shortcuts work too.
+- Paste screenshots or images copied with a website's **Copy image** command. Or use the image button and file drag-and-drop. Select an image to expose its four corner handles, numeric width, and alt text. PNG, JPEG, GIF, and WebP up to 12 MB are supported. The original image is retained; resizing changes its displayed width only.
+- `Ctrl/Cmd+B`, `I`, `U`: formatting. `Ctrl/Cmd+K`: link. `Ctrl/Cmd+S`: save now. `Ctrl/Cmd+Z`: undo text.
+- Search across document text and titles. The agenda aggregates tasks from every readable `.borg` file, including files in subfolders. Filter today, the next seven days, all tasks, undated tasks, completed tasks, and priority. Open a task in its source document or mark it done in the agenda.
+
+Agenda dates use the computer's local calendar date. The earliest scheduled/deadline date determines the group. Today and week views also retain earlier unfinished tasks. “Overdue” in the summary counts expired deadlines; an agenda group can also include missed scheduled dates.
+
+## Importing old Org files
+
+Click **Import files** in the sidebar. Select one or more `.org` files. If they link images, either select those image files too or use the folder picker to select the old Org folder with its images. The import runs locally; no files are sent to an online service. Imported documents receive new filenames, so repeat imports create copies.
+
+The importer converts:
+
+- `#+TITLE`, nested `*` headings, heading tags, TODO/DONE and common/custom task states;
+- `[#A]`/`[#B]`/`[#C]` priorities, `SCHEDULED` and `DEADLINE` calendar dates;
+- common inline emphasis, code, web/mail links, paragraphs, nested bullet/numbered lists;
+- checkbox list markers (preserved as checkbox characters), source/example/quote blocks;
+- local images supplied during import (deduplicated into Borg's assets folder).
+
+The completion report calls out limitations:
+
+- Tables become monospaced text. Property drawers, clock/log entries, and unsupported directives remain visible as text.
+- Time-of-day and recurrence syntax are preserved in the text but **do not create timed or repeating tasks**.
+- Custom task states map to TODO or DONE; NEXT and WAITING are retained. Unsupported priorities map to B.
+- File/ID links remain text. Remote images are not fetched. Missing or ambiguous image references are shown as placeholders and reported. Choose the associated files to import images.
+- This is a practical Org subset, not a complete Org parser. Nested emphasis, LaTeX, Babel execution, dynamic blocks, attachments resolved through Org ID databases, and advanced agenda semantics are not implemented.
+
+Original `.org` files are never modified. Keep them until you have reviewed the imported documents. `.borg` imports are supported too; document-only exports/imports expect referenced assets to already be present in the document folder. To move your complete library between machines, copy **the whole `~/borg` folder**, including `assets/`.
+
+## Storage and recovery
+
+`.borg` files contain compact UTF-8 JSON with a versioned schema. Rich content uses Tiptap's editor JSON. You do not need to edit these files by hand. Images are stored once by content hash in `assets/`, not embedded as large base64 strings. There is no database, third-party runtime connection, telemetry, or CDN dependency.
+
+Saves use a flushed temporary file followed by rename, with optimistic revision checks to avoid overwriting changes from another Borg tab. The last **20 changed saved versions** of each document are retained in `.history/`. Existing invalid/unsupported documents are reported and left untouched. There is no automatic image cleanup, so deleting an image from a note does not destroy its file or break historical copies.
+
+Unsaved edits are also cached in browser storage when possible. On reopening the document, Borg offers recovery. If another writer changed a file, saving stops and offers **Download edits**, retry, or an explicitly confirmed reload of the disk version. Back up the entire library periodically; browser recovery and the short local history are not a substitute for a backup.
+
+For manual history recovery, stop Borg and copy the desired `.history/*.borg` snapshot into the main library as a new `.borg` file, then start Borg. Snapshots use a filename hash and timestamp; their document titles are inside the JSON. Symlinked files and folders are intentionally rejected.
+
+## Development and checks
+
+```sh
+npm test
+npm run build
+npm run build:icon
+```
+
+The tests cover Org migration, metadata, images, preservation of unsupported content, file validation, traversal/link rejection, backups, concurrent saves, image deduplication, and local HTTP access controls.
+
+The local server serves `dist/`. For frontend iteration, rebuild and reload; this keeps the app and its protected file API on the same origin.
+
+Implementation: React + Tiptap, Vite build, Node standard-library server. Image resizing is a custom Tiptap node view. References: [Tiptap StarterKit](https://tiptap.dev/docs/editor/extensions/functionality/starterkit), [image node](https://tiptap.dev/docs/editor/extensions/nodes/image).
+
+The Borg-inspired cartoon head is an original SVG with a multi-resolution Windows icon generated by `scripts/make-icon.mjs`. This personal project is not affiliated with Star Trek or its owners.

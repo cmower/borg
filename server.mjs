@@ -1,0 +1,66 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { Store } from './lib/store.mjs';
+import { newDocument } from './lib/model.mjs';
+
+const base = path.dirname(fileURLToPath(import.meta.url));
+export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg') } = {}) {
+  const store = new Store(root); await store.init(); const token = randomBytes(32).toString('hex');
+  const server = http.createServer(async (req, res) => {
+    const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); };
+    res.setHeader('X-Content-Type-Options','nosniff'); res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    try {
+      const host = req.headers.host;
+      if (host !== `127.0.0.1:${server.address().port}` && host !== `localhost:${server.address().port}`) return send(403, { error: 'Local requests only.' });
+      if (req.headers.origin && req.headers.origin !== `http://${host}`) return send(403, { error: 'Origin rejected.' });
+      if (req.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: 'Cross-site requests rejected.' });
+      const url = new URL(req.url, `http://${host}`); const route = url.pathname;
+      const readBody = async (limit = 12 * 1024 * 1024) => {
+        let size = 0; const chunks = [];
+        for await (const chunk of req) { size += chunk.length; if (size > limit) throw Object.assign(new Error('File is too large (12 MB maximum).'), { status: 413 }); chunks.push(chunk); }
+        return Buffer.concat(chunks);
+      };
+      if (req.method !== 'GET' && req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
+      if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid });
+      if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: '0.1.0' });
+      if (route === '/api/documents' && req.method === 'GET') return send(200, await store.list());
+      if (route === '/api/documents' && req.method === 'POST') {
+        const body = JSON.parse((await readBody()).toString());
+        const doc = body.document || newDocument(body.title || 'Untitled');
+        const slug = String(doc.title).toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,60).replace(/^-|-$/g,'') || 'document';
+        const id = slug + '-' + randomBytes(4).toString('hex') + '.borg';
+        return send(201, { ...await store.save(id, doc, null), document: doc });
+      }
+      if (route.startsWith('/api/document/')) {
+        const id = decodeURIComponent(route.slice('/api/document/'.length));
+        if (req.method === 'GET') return send(200, await store.read(id));
+        if (req.method === 'PUT') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.save(id, body.document, body.revision)); }
+      }
+      if (route === '/api/images' && req.method === 'POST') return send(201, await store.image(await readBody(), req.headers['content-type']));
+      if (route.startsWith('/api/')) return send(404, { error: 'Not found.' });
+      if (req.method !== 'GET') return send(405, { error: 'Method not allowed.' });
+      let target;
+      if (route.startsWith('/assets-local/')) {
+        const name = route.slice(14);
+        if (!/^[a-f0-9]{64}\.(png|jpg|gif|webp)$/.test(name)) return send(404, { error: 'Image not found.' });
+        target = await store.safe('assets/' + name);
+      } else {
+        const dist = path.join(base,'dist'); target = path.resolve(dist, '.' + decodeURIComponent(route === '/' ? '/index.html' : route));
+        if (!target.startsWith(dist + path.sep)) return send(403, { error: 'Invalid path.' });
+      }
+      const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.svg':'image/svg+xml', '.png':'image/png', '.jpg':'image/jpeg', '.gif':'image/gif', '.webp':'image/webp', '.ico':'image/x-icon', '.woff2':'font/woff2' };
+      const body = await fs.readFile(target); res.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream', 'Cache-Control': 'no-cache' }); res.end(body);
+    } catch (e) { send(e.status || (e.code === 'ENOENT' ? 404 : e instanceof SyntaxError ? 400 : 500), { error: e.status || e instanceof SyntaxError ? e.message : e.code === 'ENOENT' ? 'File not found.' : 'Borg could not complete this operation. Check that the folder is writable.' }); }
+  });
+  server.requestTimeout = 30000; return server;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = await createServer(); const port = Number(process.env.PORT || 4318);
+  server.on('error', e => { console.error(`Borg could not start: ${e.message}`); process.exit(1); });
+  server.listen(port, '127.0.0.1', () => console.log(`Borg is available at http://127.0.0.1:${port}`));
+}

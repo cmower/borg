@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import http from 'node:http';
+import { createServer } from '../server.mjs';
+test('HTTP API: local access, token checks, creation, persistence and conflicts',async t=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'borg-http-'));const server=await createServer({root});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));await fs.rm(root,{recursive:true,force:true});});
+  const base='http://127.0.0.1:'+server.address().port;
+  assert.equal((await fetch(base+'/api/config',{headers:{Origin:'https://evil.example'}})).status,403);
+  const rejectedHost=await new Promise((resolve,reject)=>{const req=http.get(base+'/api/config',{headers:{Host:'evil.example'}},res=>{res.resume();resolve(res.statusCode);});req.on('error',reject);});
+  assert.equal(rejectedHost,403);
+  assert.equal((await fetch(base+'/api/documents',{method:'POST',body:'{}'})).status,403);
+  const config=await (await fetch(base+'/api/config')).json();assert.equal(config.root,await fs.realpath(root));
+  const headers={'Content-Type':'application/json','X-Borg-Token':config.token};
+  const created=await (await fetch(base+'/api/documents',{method:'POST',headers,body:JSON.stringify({title:'API test'})})).json();assert.ok(created.id.endsWith('.borg'));
+  const doc=created.document;doc.sections[0].status='TODO';doc.sections[0].deadline='2026-12-08';
+  const body=JSON.stringify({document:doc,revision:created.revision});assert.equal((await fetch(base+'/api/document/'+created.id,{method:'PUT',headers,body})).status,200);assert.equal((await fetch(base+'/api/document/'+created.id,{method:'PUT',headers,body})).status,409);
+  const disk=JSON.parse(await fs.readFile(path.join(root,created.id),'utf8'));assert.equal(disk.sections[0].deadline,'2026-12-08');
+  assert.equal((await fetch(base+'/api/images',{method:'POST',headers:{...headers,'Content-Type':'image/png'},body:'bad'})).status,400);
+  assert.equal((await fetch(base+'/api/document/'+encodeURIComponent('../secret.borg'))).status,400);
+});
