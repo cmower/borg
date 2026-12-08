@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fingerprint,noteName,readNote,saveNote,createNote,maxBytes} from './files.mjs';
+import {createAutosave} from './autosave.mjs';
 
 function fileHandle(initial,{failWrite=false,failClose=false}={}) {
   let bytes=new TextEncoder().encode(initial),aborted=false;
@@ -37,4 +38,22 @@ test('creation refuses an existing case variant without opening for writing',asy
   let created=false;const folder={async *entries(){yield ['Note.txt',{}];},getFileHandle:async()=>{created=true;}};
   await assert.rejects(createNote(folder,'note'),/already exists/);assert.equal(created,false);
   await createNote(folder,'Other');assert.equal(created,true);
+});
+test('autosave waits for a typing pause and flushes the newest text',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});let text='',saved=[];
+  const auto=createAutosave(()=>saved.push(text));
+  text='First';auto.schedule();t.mock.timers.tick(500);
+  text='Second';auto.schedule();t.mock.timers.tick(799);assert.deepEqual(saved,[]);
+  t.mock.timers.tick(1);assert.deepEqual(saved,['Second']);t.mock.timers.tick(5000);assert.equal(saved.length,1);
+});
+test('continuous typing still saves within five seconds',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});let count=0;
+  const auto=createAutosave(()=>count++);
+  for(let i=0;i<10;i++){auto.schedule();t.mock.timers.tick(500);}
+  assert.equal(count,1);t.mock.timers.tick(5000);assert.equal(count,1);
+});
+test('switching or disconnecting cancels old timers; manual flush saves immediately',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});let count=0;
+  const auto=createAutosave(()=>count++);auto.schedule();auto.cancel();t.mock.timers.tick(6000);assert.equal(count,0);
+  auto.schedule();auto.flush();assert.equal(count,1);t.mock.timers.tick(6000);assert.equal(count,1);
 });

@@ -15,7 +15,10 @@ removes the IndexedDB directory handle; it does not delete files or revoke the
 browser's permission setting.
 
 The demo lists only top-level UTF-8 `.txt` files, capped at 2 MB each. Writes are
-explicit (Save locally or Ctrl/Cmd+S). Web Locks serialize this site's tabs;
+automatic after an 800 ms pause or every 5 seconds of continuous typing. Save
+locally and Ctrl/Cmd+S flush immediately. Switching notes or disconnecting saves
+pending edits first; a failure leaves the editor and recovery download available.
+Typing remains enabled while a save is in progress. Web Locks serialize this site's tabs;
 revision checks detect edits made by another tab or application before saving.
 The File System Access writable stream commits on close. No service worker,
 cookies, document cache, telemetry, or network data API is used. A restrictive
