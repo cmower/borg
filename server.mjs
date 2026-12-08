@@ -66,6 +66,8 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route === '/api/sections/undo' && req.method === 'POST') return send(200, await undoSectionMove(store, JSON.parse((await readBody(1024)).toString()).token));
       if (route === '/api/tasks/quick' && req.method === 'POST') return send(201, await captureTask(store, JSON.parse((await readBody(128*1024)).toString())));
       if (route === '/api/tasks/batch' && req.method === 'POST') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.batchTasks(body.groups, body.status)); }
+      if(route.startsWith('/api/archive/')&&req.method==='POST'){const body=JSON.parse((await readBody()).toString());return send(200,await store.setArchived(decodeURIComponent(route.slice('/api/archive/'.length)),body.archived,body.revision));}
+      if(route==='/api/trash/batch'&&req.method==='DELETE'){const body=JSON.parse((await readBody()).toString());return send(200,await store.purgeBatch(body.ids,body.confirm));}
       if (route === '/api/trash' && req.method === 'GET') return send(200, await store.listTrash());
       if (route.startsWith('/api/trash/') && req.method === 'POST') {
         return send(200, await store.restore(decodeURIComponent(route.slice('/api/trash/'.length))));

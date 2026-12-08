@@ -5,9 +5,10 @@ import { referenceMap } from '../lib/references.mjs';
 import { linkedTarget } from '../lib/links.mjs';
 import { MathPreview } from './rich-blocks';
 import { cellColour } from '../lib/cell-colour.mjs';
+import {timestampLabel} from '../lib/note-tools.mjs';
 import {repeatLabel} from '../lib/recurrence.mjs';
 
-function RichBody({ node, refs, documentId }) {
+export function RichBody({ node, refs, documentId }) {
   const attrs=node.attrs||{}, children=(node.content||[]).map((child,i)=><RichBody key={i} node={child} refs={refs} documentId={documentId}/>), aligned={textAlign:['left','right','center'].includes(attrs.textAlign)?attrs.textAlign:undefined};
   if(node.type==='text')return (node.marks||[]).reduce((text,mark,i)=>{
     const tags={bold:'strong',italic:'em',underline:'u',strike:'s',code:'code'};
@@ -18,10 +19,13 @@ function RichBody({ node, refs, documentId }) {
       const href=mark.attrs?.href||'',target=linkedTarget(href);
       const safe=target||/^(https?:\/\/|mailto:)/i.test(href);
       const local=target?.id===documentId?target.targetId?'#reference-'+target.targetId:target.sectionId?'#section-print-'+target.sectionId:'#document-print-title':href;
-      return safe?<a key={i} href={local}>{text}</a>:text;
+      return safe?<a key={i} href={local} {...(!target?{target:'_blank',rel:'noopener noreferrer'}:{})}>{text}</a>:text;
     }
     return text;
   },node.text);
+  if(node.type==='timestamp')return <time className="note-timestamp">{timestampLabel(attrs.value)}</time>;
+  if(node.type==='taskList')return <ul className="checklist" data-type="taskList">{children}</ul>;
+  if(node.type==='taskItem')return <li data-type="taskItem" data-checked={!!attrs.checked}><span className="printed-checkbox" aria-label={attrs.checked?'Checked':attrs.partial?'Partly checked':'Unchecked'}>{attrs.checked?'☑':attrs.partial?'◩':'☐'}</span><div>{children}</div></li>;
   if(node.type==='image')return <figure id={'reference-'+attrs.referenceId} className={'print-figure align-'+(attrs.align||'left')} style={{width:attrs.width||480}}><img src={attrs.src} alt={attrs.caption||attrs.alt||''}/>{attrs.caption?.trim()&&<figcaption>Figure {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
   if(node.type==='inlineEquation')return <span id={'reference-'+attrs.referenceId} className="print-inline-equation"><MathPreview latex={attrs.latex} display={false}/></span>;
   if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div></figure>;

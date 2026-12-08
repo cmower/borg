@@ -62,9 +62,9 @@ test('store records direct and batch completion once, preserves dates through re
   await store.batchTasks([{id:'review.borg',revision:update.revision,sectionIds:[doc.sections[0].id]}],'TODO');assert.equal((await store.read('review.borg')).document.sections[0].completedOn,undefined);
 });
 
-test('Org CLOSED dates import only for completed headings and retain original content',()=>{
+test('Org CLOSED dates mark headings completed and remove converted planning text',()=>{
   const {document}=importOrg('* DONE Shipped\nCLOSED: [2026-11-30 Mon 14:30] DEADLINE: <2026-12-01 Tue>\n* TODO Open\nCLOSED: [2026-11-29 Sun]\n* DONE Undated\n* DONE Bad date\nCLOSED: [2026-02-30 Mon]');
-  validateDocument(document);assert.equal(document.sections[0].completedOn,'2026-11-30');assert.equal(document.sections[0].deadline,'2026-12-01');assert.match(JSON.stringify(document.sections[0].body),/CLOSED/);assert.equal(document.sections[1].completedOn,undefined);assert.equal(document.sections[2].completedOn,undefined);assert.equal(document.sections[3].completedOn,undefined);
+  validateDocument(document);assert.equal(document.sections[0].completedOn,'2026-11-30');assert.equal(document.sections[0].deadline,'2026-12-01');assert.doesNotMatch(JSON.stringify(document.sections[0].body),/CLOSED/);assert.equal(document.sections[1].status,'DONE');assert.equal(document.sections[1].completedOn,'2026-11-29');assert.equal(document.sections[2].completedOn,undefined);assert.equal(document.sections[3].completedOn,undefined);assert.match(JSON.stringify(document.sections[3].body),/CLOSED/);
 });
 
 test('successful and failed runs display their actual exit codes',async t=>{

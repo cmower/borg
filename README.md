@@ -11,10 +11,14 @@ under **Assets**. Sign in to GitHub with access to this repository.
 | Operating system | Download |
 | --- | --- |
 | Windows 10/11, 64-bit | `Assimilate.exe` |
-| macOS, Apple Silicon | `Assimilate-darwin-arm64.zip` |
-| macOS, Intel | `Assimilate-darwin-x64.zip` |
-| Linux, Intel/AMD 64-bit | `Assimilate-linux-x64.tar.gz` |
-| Linux, ARM64 | `Assimilate-linux-arm64.tar.gz` |
+| macOS | Apple Silicon: `Assimilate-darwin-arm64.zip` · Intel: `Assimilate-darwin-x64.zip` |
+| Linux | Intel/AMD: `Assimilate-linux-x64.tar.gz` · ARM: `Assimilate-linux-arm64.tar.gz` |
+
+Choose **one installer** for your computer. Windows has one download. macOS and
+Linux have two builds because Intel/AMD and ARM processors need different bundled
+runtimes. These are alternatives, not extra installation steps. On macOS, **About
+This Mac** shows your chip; on Linux, `uname -m` shows `x86_64` (x64) or `aarch64`
+(arm64). The `.sha256` files are optional download checksums.
 
 You need a modern web browser. The installers include the runtime and app;
 no separate Node.js, Git, or Codex installation is needed. Choose an installer

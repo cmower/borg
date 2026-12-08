@@ -2,29 +2,30 @@ import React, {useEffect,useState} from 'react';
 import {ChevronRight,ChevronDown,Folder,FolderOpen,FolderPlus,Pencil,Pin,Trash2,X} from 'lucide-react';
 import {folderChoices,libraryTree} from '../lib/folders.mjs';
 
-export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,dropTarget,busy}) {
+export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,showMenu,dropTarget,busy}) {
   const [collapsed,setCollapsed]=useState(new Set());
   useEffect(()=>{try{setCollapsed(new Set(JSON.parse(localStorage.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
   function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{localStorage.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
-  const root=libraryTree(documents,workspace),pinned=documents.filter(d=>d.pinned);
+  const pinned=documents.filter(d=>d.pinned),root=libraryTree(documents.filter(d=>!d.pinned),workspace);
   function branch(folder){const open=!collapsed.has(folder.id);return <div className="library-folder" key={folder.id}>
-    <div data-folder-id={folder.id} className={'folder-row '+(dropTarget?.folderId===folder.id?'folder-drop':'')} onContextMenu={e=>{e.preventDefault();if(!busy)editFolder(folder);}}>
+    <div data-folder-id={folder.id} className={'folder-row '+(dropTarget?.folderId===folder.id?'folder-drop':'')} onContextMenu={e=>{e.preventDefault();if(!busy)showMenu(e,folder,true);}} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showMenu(e,folder);}}}>
       <button className="folder-toggle" aria-label={(open?'Collapse folder ':'Expand folder ')+folder.name} aria-expanded={open} title={folder.name} onClick={()=>toggle(folder.id)}>{open?<ChevronDown size={13}/>:<ChevronRight size={13}/>} {open?<FolderOpen size={16}/>:<Folder size={16}/>}<span>{folder.name}</span></button>
       <button className="folder-action" disabled={busy} title="New subfolder" aria-label={'New subfolder in '+folder.name} onClick={()=>createFolder(folder.id)}><FolderPlus size={14}/></button>
-      <button className="folder-action" disabled={busy} title="Rename, move, or delete folder" aria-label={'Edit folder '+folder.name} onClick={()=>editFolder(folder)}><Pencil size={13}/></button>
+      <button className="folder-action" disabled={busy} title="Folder actions" aria-label={'Actions for folder '+folder.name} aria-haspopup="menu" onClick={e=>showMenu(e,folder)}><Pencil size={13}/></button>
     </div>
     {open&&<div className="folder-children">{folder.folders.map(branch)}{folder.documents.map(file=>renderFile(file))}{!folder.folders.length&&!folder.documents.length&&<span className="folder-empty">Drop documents here</span>}</div>}
   </div>;}
-  return <div className="file-list">
-    {pinned.length>0&&<><div className="file-group-label"><Pin size={12}/>Pinned</div>{pinned.map(file=>renderFile(file,'pin-'))}</>}
+  return <>
+    {pinned.length>0&&<div className="pinned-files"><div className="file-group-label"><Pin size={12}/>Pinned</div><div className="pinned-list">{pinned.map(file=>renderFile(file,'pin-'))}</div></div>}
+    <div className="file-list">
     {(root.folders.length>0||pinned.length>0)&&<div data-folder-id="" className={'file-group-label root-folder-drop '+(dropTarget?.folderId===''?'folder-drop':'')}>All documents</div>}
     {root.folders.map(branch)}{root.documents.filter(d=>!d.pinned).map(file=>renderFile(file))}
     {!documents.length&&!root.folders.length&&<p className="small muted">No documents yet.</p>}
-  </div>;
+  </div></>;
 }
 
-export function FolderDialog({folder,parentId='',folders,close,save,remove}) {
-  const [name,setName]=useState(folder?.name||''),[parent,setParent]=useState(folder?.parentId||parentId),[saving,setSaving]=useState(false),[error,setError]=useState(''),[deleting,setDeleting]=useState(false);
+export function FolderDialog({folder,parentId='',folders,close,save,remove,initialDeleting=false}) {
+  const [name,setName]=useState(folder?.name||''),[parent,setParent]=useState(folder?.parentId||parentId),[saving,setSaving]=useState(false),[error,setError]=useState(''),[deleting,setDeleting]=useState(initialDeleting);
   async function submit(e){e.preventDefault();setSaving(true);setError('');try{if(deleting)await remove(folder.id);else await save({id:folder?.id||crypto.randomUUID(),name:name.trim(),parentId:parent});close();}catch(e){setError(e.message);}finally{setSaving(false);}}
   function cancel(){if(deleting){setDeleting(false);setError('');}else close();}
   const destination=folder?.parentId?folderChoices(folders).find(f=>f.id===folder.parentId)?.path||'its parent folder':'All documents';

@@ -22,10 +22,11 @@ Download the installer for your laptop from **Assets** below:
 | System | Download |
 | --- | --- |
 | Windows 10/11 (64-bit) | **Assimilate.exe** |
-| macOS — Apple Silicon | **Assimilate-darwin-arm64.zip** |
-| macOS — Intel | **Assimilate-darwin-x64.zip** |
-| Linux — Intel/AMD 64-bit | **Assimilate-linux-x64.tar.gz** |
-| Linux — ARM64 | **Assimilate-linux-arm64.tar.gz** |
+| macOS | Apple Silicon: **Assimilate-darwin-arm64.zip** · Intel: **Assimilate-darwin-x64.zip** |
+| Linux | Intel/AMD: **Assimilate-linux-x64.tar.gz** · ARM: **Assimilate-linux-arm64.tar.gz** |
+
+Choose one installer. The macOS and Linux alternatives contain runtimes for
+different processors; they are not extra setup steps.
 
 For Windows, run Assimilate.exe. For macOS/Linux, extract the archive and run
 Assimilate.command or ./assimilate. You do not need the Source code downloads.

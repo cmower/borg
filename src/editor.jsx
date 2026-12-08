@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
-import Placeholder from '@tiptap/extension-placeholder';
+import {TaskList,TaskItem,Timestamp} from './note-tools.mjs';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
@@ -11,7 +11,7 @@ import { ReferenceContext, ReferenceAnchors, Equation, InlineEquation, tableExte
 import { LinkDialog } from './link-dialog';
 import { linkedTarget } from '../lib/links.mjs';
 import { BorgCodeBlock } from './code-block';
-import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight, Palette, Highlighter, Table2, Sigma } from 'lucide-react';
+import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight, Palette, Highlighter, Table2, Sigma, ListChecks, CalendarPlus } from 'lucide-react';
 
 const FigureOffsetContext = createContext(0);
 function ImageView({ node, updateAttributes, selected, editor, getPos }) {
@@ -57,7 +57,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, Placeholder.configure({ placeholder: 'Write something, or paste an image…' })],
+    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, TaskList, TaskItem, Timestamp],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
@@ -99,7 +99,7 @@ export function Toolbar({ editor, upload, onError, documents=[], workspace={}, l
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
     {[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
     {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
-    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
+    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}{action('Insert timestamp (Ctrl+Shift+T)',CalendarPlus,c=>c.insertTimestamp())}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
     <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>
