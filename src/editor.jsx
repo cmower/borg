@@ -1,3 +1,5 @@
+import {assetURL,appBase} from './client.mjs';
+import {BorgLink} from './link-paths.mjs';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -41,7 +43,7 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }) {
   }
   return <NodeViewWrapper id={'reference-'+node.attrs.referenceId} className={'image-node align-' + (node.attrs.align || 'left') + ' ' + (selected ? 'selected' : '')}>
     <figure className="image-figure" style={{width:width||node.attrs.width||480}} contentEditable={false}><span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
-      <img src={node.attrs.src} alt={caption || node.attrs.alt || ''} draggable="false"/>
+      <img src={assetURL(node.attrs.src)} alt={caption || node.attrs.alt || ''} draggable="false"/>
       {['nw','ne','sw','se'].map(c => <button key={c} type="button" className={'resize-handle ' + c} aria-label={`Resize image ${c} corner`} onPointerDown={e => start(e,c)}/>)}
     </span>{caption&&<figcaption className="image-caption">Figure {figureNumber}: {caption}</figcaption>}</figure>
     {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label className="caption-control">Caption <input aria-label="Image caption" placeholder="Optional caption" maxLength={2000} value={node.attrs.caption || ''} onChange={e => updateAttributes({ caption: e.target.value })}/></label></span>}
@@ -62,13 +64,13 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
+    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
       handleDOMEvents: {copy:copyRichSelection,cut:copyRichSelection},
       handleClick(view, pos, event) {
-        const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('href'));
+        const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('data-borg-href')||anchor?.getAttribute('href'));
         if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;
       },
       handlePaste(view, event) {

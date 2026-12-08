@@ -1,0 +1,99 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {pathToFileURL,fileURLToPath} from 'node:url';
+import {build} from 'vite';
+import {Store} from '../lib/store.mjs';
+import {newDocument,section} from '../lib/model.mjs';
+import {directoryHandle} from './helpers/directory-handle.mjs';
+import {BrowserFileSystem} from '../src/browser/filesystem.mjs';
+
+let temp,openLibrary;
+before(async()=>{
+  temp=await fs.mkdtemp(path.join(os.tmpdir(),'borg-browser-test-'));
+  // Bundle exactly the production storage adapter and its shared Store dependencies.
+  await build({configFile:false,logLevel:'silent',mode:'web',publicDir:false,
+    resolve:{alias:{'node:fs/promises':fileURLToPath(new URL('../src/browser/filesystem.mjs',import.meta.url)),'node:crypto':fileURLToPath(new URL('../src/browser/crypto.mjs',import.meta.url)),'node:path':'path-browserify'}},
+    define:{'process.platform':JSON.stringify('browser')},
+    build:{outDir:path.join(temp,'bundle'),minify:false,lib:{entry:fileURLToPath(new URL('../src/browser/api.mjs',import.meta.url)),formats:['es'],fileName:()=> 'api.mjs'}}});
+  ({openLibrary}=await import(pathToFileURL(path.join(temp,'bundle/api.mjs'))));
+});
+after(async()=>{await fs.rm(temp,{recursive:true,force:true});});
+async function library(t){
+  const root=await fs.mkdtemp(path.join(temp,'library-')),faults={};
+  // Simulate origin-wide Web Locks, including simultaneous requests.
+  let queue=Promise.resolve();const locks={request(name,fn){const result=queue.then(fn);queue=result.catch(()=>{});return result;}};
+  const handle=directoryHandle(root,faults),request=await openLibrary(handle,{locks});
+  const api=async(url,method='GET',body)=>{const res=await request(url,{method,body:body instanceof Blob?body:body===undefined?undefined:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw Object.assign(new Error(data.error),{status:res.status});return data;};
+  return {root,faults,handle,request,api,locks};
+}
+test('browser and desktop share documents, images, folders, history, archive, Trash and ZIP',async t=>{
+  const {root,api,request}=await library(t),desktop=new Store(root);
+  await desktop.init();
+  const created=await api('/api/documents','POST',{title:'Cross edition α'});
+  assert.deepEqual((await desktop.read(created.id)).document,created.document);
+  const image=await api('/api/images','POST',new Blob([Buffer.from([137,80,78,71,13,10,26,10,1])],{type:'image/png'}));
+  created.document.sections[0].body.content.push({type:'image',attrs:{src:image.src,caption:'Example'}});
+  const saved=await api('/api/document/'+created.id,'PUT',{document:created.document,revision:created.revision});
+  assert.equal((await desktop.read(created.id)).revision,saved.revision);
+  assert.equal((await fs.readdir(path.join(root,'.history'))).length,1);
+  const ws=(await api('/api/documents')).workspace;
+  await api('/api/workspace','PUT',{workspace:{...ws,order:[created.id],pinned:[created.id],folders:[{id:'folder',name:'Work',parentId:''}],documentFolders:{[created.id]:'folder'}},revision:ws.revision});
+  assert.equal((await desktop.workspace()).pinned[0],created.id);
+  const archived=await api('/api/archive/'+created.id,'POST',{archived:true,revision:saved.revision});
+  await assert.rejects(api('/api/document/'+created.id,'PUT',{document:archived.document,revision:archived.revision}),/read-only/);
+  const restored=await api('/api/archive/'+created.id,'POST',{archived:false,revision:archived.revision});
+  const zip=await (await request('/api/library.zip')).blob();
+  const imported=await api('/api/import/zip','POST',zip);assert.ok(imported.results.some(r=>r.ok));
+  const trashed=await api('/api/document/'+created.id,'DELETE',{revision:restored.revision});
+  assert.equal((await api('/api/trash')).entries[0].trashId,trashed.trashId);
+  const back=await api('/api/trash/'+trashed.trashId,'POST');assert.equal(back.id,created.id);
+  const second=await api('/api/document/'+created.id,'DELETE',{revision:back.revision});
+  await api('/api/trash/'+second.trashId,'DELETE',{confirm:true});
+  assert.equal((await api('/api/trash')).entries.length,0);
+});
+test('stale and simultaneous saves conflict; failed commits and permissions preserve disk contents',async t=>{
+  const {root,api,faults}=await library(t);
+  const created=await api('/api/documents','POST',{title:'Safe'}),file=path.join(root,created.id);
+  created.document.title='Changed';
+  const body={document:created.document,revision:created.revision};
+  const results=await Promise.allSettled([api('/api/document/'+created.id,'PUT',body),api('/api/document/'+created.id,'PUT',body)]);
+  assert.deepEqual(results.map(r=>r.status),['fulfilled','rejected']);assert.equal(results[1].reason.status,409);
+  const before=await fs.readFile(file,'utf8');body.revision=results[0].value.revision;body.document.title='Not committed';
+  faults.close=filename=>filename===file;
+  await assert.rejects(api('/api/document/'+created.id,'PUT',body),/Commit failed/);
+  assert.equal(await fs.readFile(file,'utf8'),before);assert.ok(faults.aborts);
+  faults.close=null;faults.denied=true;
+  await assert.rejects(api('/api/document/'+created.id,'PUT',body),e=>e.status===403);
+  faults.denied=false;assert.equal(await fs.readFile(file,'utf8'),before);
+  await api('/api/document/'+created.id,'PUT',body);assert.equal(JSON.parse(await fs.readFile(file,'utf8')).title,'Not committed');
+});
+test('browser tasks repeat and cross-document moves can be undone',async t=>{
+  const {api}=await library(t),doc=newDocument('Tasks');
+  doc.sections=[section('Weekly',{status:'TODO',deadline:'2026-12-07',repeat:{unit:'week',every:1,from:'step'}})];
+  const a=await api('/api/documents','POST',{document:doc}),b=await api('/api/documents','POST',{title:'Destination'});
+  const batch=await api('/api/tasks/batch','POST',{groups:[{id:a.id,revision:a.revision,sectionIds:[doc.sections[0].id]}],status:'DONE'});assert.equal(batch.errors.length,0);
+  const completed=await api('/api/document/'+a.id);assert.equal(completed.document.sections[0].status,'TODO');assert.equal(completed.document.sections[0].completions.length,1);assert.equal(completed.document.sections[0].deadline,'2026-12-14');
+  const move=await api('/api/sections/move','POST',{sourceId:a.id,sourceRevision:completed.revision,destinationId:b.id,destinationRevision:b.revision,sectionId:doc.sections[0].id,targetId:'',position:'end'});
+  assert.ok(move.destination.document.sections.some(s=>s.title==='Weekly'));
+  const undo=await api('/api/sections/undo','POST',{token:move.undoToken});assert.equal(undo.source.document.sections[0].title,'Weekly');
+  assert.equal((await api('/api/code/capabilities')).browser,true);
+  await assert.rejects(api('/api/code/jobs','POST',{}),/installed version/);
+});
+test('switching libraries prevents stale requests from writing into the new folder',async t=>{
+  const first=await library(t),second=await library(t);
+  await assert.rejects(first.api('/api/documents','POST',{title:'Wrong folder'}),e=>e.status===409);
+  const created=await second.api('/api/documents','POST',{title:'Correct folder'});
+  assert.ok((await fs.readdir(second.root)).includes(created.id));
+  assert.ok(!(await fs.readdir(first.root)).includes(created.id));
+});
+
+test('browser filesystem rejects paths outside the selected directory and exclusive collisions',async()=>{
+  const root=await fs.mkdtemp(path.join(temp,'paths-')),adapter=new BrowserFileSystem(directoryHandle(root));
+  for(const value of ['/elsewhere','/library/../secret','/library/a\\b','/library/c:d'])await assert.rejects(adapter.readFile(value));
+  await adapter.writeFile('/library/test','original',{flag:'wx'});
+  await assert.rejects(adapter.writeFile('/library/test','overwrite',{flag:'wx'}),e=>e.code==='EEXIST');
+  assert.equal(await adapter.readFile('/library/test','utf8'),'original');
+});

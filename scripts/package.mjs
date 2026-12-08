@@ -51,7 +51,7 @@ await fs.mkdir(path.join(payload,'runtime'));
 await fs.copyFile(path.join(nodeDir,win?'node.exe':'bin/node'),path.join(payload,'runtime',win?'node.exe':'node'));
 if(!win)await fs.chmod(path.join(payload,'runtime','node'),0o755);
 await fs.copyFile(path.join(nodeDir,'LICENSE'),path.join(payload,'runtime','LICENSE'));
-for(const name of ['dist','lib']) await fs.cp(path.join(repo,name),path.join(payload,name),{recursive:true});
+for(const name of ['dist','lib','docs']) await fs.cp(path.join(repo,name),path.join(payload,name),{recursive:true});
 await fs.copyFile(path.join(repo,'server.mjs'),path.join(payload,'server.mjs'));
 await fs.copyFile(path.join(repo,'packaging','launcher.mjs'),path.join(payload,'launcher.mjs'));
 await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(payload,'validate-folder.mjs'));

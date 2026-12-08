@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 
-export const releaseAssets = ['Assimilate.exe','Assimilate-darwin-arm64.zip','Assimilate-darwin-x64.zip','Assimilate-linux-arm64.tar.gz','Assimilate-linux-x64.tar.gz'];
+export const releaseAssets = ['Assimilate.exe','Assimilate-darwin-arm64.zip','Assimilate-darwin-x64.zip','Assimilate-linux-arm64.tar.gz','Assimilate-linux-x64.tar.gz','Borg-browser.zip'];
 export function compareVersions(a,b) {
   if(!/^\d+\.\d+\.\d+$/.test(a)||!/^\d+\.\d+\.\d+$/.test(b))throw new Error('Expected major.minor.patch versions.');
   const left=a.split('.').map(Number),right=b.split('.').map(Number);
@@ -38,6 +38,11 @@ laptop; installing an update does not synchronize documents.
 
 The installers include Node.js. Builds are unsigned; workplace security policies
 may apply. Each download has a matching .sha256 checksum file.
+
+**Optional browser hosting:** Borg-browser.zip contains the static website for
+hosting over HTTPS. It opens local Borg files in desktop Chrome or Edge, without
+an installed Borg server. Read SETUP.md inside the archive. Code execution still
+requires the installed app. This release does not deploy a public website.
 
 ## Changes
 

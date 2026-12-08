@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0
+
+- Add a browser edition alongside the existing desktop installers. A static HTTPS site can open a selected local folder in desktop Chrome or Edge; no Borg server, account, or note uploads are needed.
+- Share the existing `.borg` format and storage logic across editions, including images, history, folders, archive, Trash, Org/ZIP imports, references, agenda and completion reviews. Existing libraries need no conversion.
+- Remember the browser's folder connection and reopen it automatically when permission remains granted. Provide reconnect, switch/disconnect and forget controls. Browser note contents are not persisted in browser storage.
+- Integrate the local-folder experiment's autosave: save after an 800 ms pause and at least every five seconds during continued editing, and flush when the tab is hidden or before switching documents/folders. Failed saves keep edits available to download.
+- Keep code editing and highlighting in both editions; code execution and interpreter selection remain in the locally hosted desktop app.
+- Release `Borg-browser.zip` and a checksum with the Windows, macOS and Linux installers. This prepares future hosting without publishing a site or changing repository visibility.
+
 ## 0.6.5
 
 - Show “Completed on” with the recorded date beneath completed task headings, even when folded, and in Agenda’s Done view, archived documents, and document PDF exports. Reopening a task removes the label; historical tasks with an unknown completion date remain undated.

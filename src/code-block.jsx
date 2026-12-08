@@ -1,3 +1,4 @@
+import {browserMode} from './client.mjs';
 import React,{createContext,useContext,useEffect,useRef,useState} from 'react';
 import {NodeViewWrapper,NodeViewContent,ReactNodeViewRenderer} from '@tiptap/react';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
@@ -57,14 +58,14 @@ function CodeBlockView({node,updateAttributes}) {
       </select>
       <div className="code-actions">
         <button type="button" title="Copy code" aria-label="Copy code" onClick={async()=>{try{await navigator.clipboard.writeText(code);setCopied(true);setTimeout(()=>{if(mounted.current)setCopied(false);},1500);}catch{setError('The browser could not copy this code. Select it and copy manually.');}}}>{copied?<Check size={15}/>:<Copy size={15}/>}</button>
-        {runnable&&(running?<button type="button" className="stop-code" onClick={stop} disabled={!job||starting}><Square size={14}/>Stop</button>:<>
+        {runnable&&!browserMode&&(running?<button type="button" className="stop-code" onClick={stop} disabled={!job||starting}><Square size={14}/>Stop</button>:<>
           {compiled&&<button type="button" disabled={!available||!code.trim()} onClick={()=>execute('build')}><Hammer size={14}/>Build</button>}
           <button type="button" disabled={!available||!code.trim()||(compiled&&!canRunBuilt)} title={compiled&&!canRunBuilt?'Build this version of the code first':'Run code locally'} onClick={()=>execute('run')}><Play size={14}/>Run</button>
           {compiled&&<button type="button" disabled={!available||!code.trim()} onClick={()=>execute('build-run')}><Play size={14}/>Build &amp; run</button>}
         </>)}
       </div>
     </div>
-    {language==='python'&&<div className="python-interpreter" contentEditable={false}><label>Interpreter<select aria-label="Python interpreter" title={pythonInterpreter||caps?.python?.defaultInterpreter||''} value={pythonInterpreter} disabled={running||refreshing} onChange={e=>{if(e.target.value==='__custom__')setChoosingPython(true);else{updateAttributes({pythonInterpreter:e.target.value});setError('');}}}>
+    {language==='python'&&!browserMode&&<div className="python-interpreter" contentEditable={false}><label>Interpreter<select aria-label="Python interpreter" title={pythonInterpreter||caps?.python?.defaultInterpreter||''} value={pythonInterpreter} disabled={running||refreshing} onChange={e=>{if(e.target.value==='__custom__')setChoosingPython(true);else{updateAttributes({pythonInterpreter:e.target.value});setError('');}}}>
       <option value="">{defaultPython?'Default · '+defaultPython.label+' (Python '+defaultPython.version+')':caps?'No default interpreter found':'Finding interpreters…'}</option>
       {missingPython&&<option value={pythonInterpreter}>Unavailable · {pythonInterpreter}</option>}
       {interpreters.map(item=><option key={item.path} value={item.path}>{item.label} · Python {item.version}</option>)}
@@ -72,7 +73,8 @@ function CodeBlockView({node,updateAttributes}) {
     </select></label><button type="button" aria-label="Refresh interpreters" title="Find newly installed environments" disabled={running||refreshing} onClick={refreshRuntimes}><RefreshCw size={15}/></button></div>}
     <pre spellCheck={false}><NodeViewContent as="code" className={'language-'+language}/></pre>
     <div className="code-feedback" contentEditable={false}>
-      {runnable&&<p className="code-runtime-note">{missingPython?'Choose an available interpreter; this environment is not on this computer.':caps&&!available?caps[language]?.message:<>{caps?.[language]?.description&&<>{caps[language].description} · </>}Runs locally with your account’s permissions. Only run code you trust.</>}</p>}
+      {browserMode&&<p className="code-runtime-note">Code execution requires the installed Borg app. Editing and highlighting work here.</p>}
+      {runnable&&!browserMode&&<p className="code-runtime-note">{missingPython?'Choose an available interpreter; this environment is not on this computer.':caps&&!available?caps[language]?.message:<>{caps?.[language]?.description&&<>{caps[language].description} · </>}Runs locally with your account’s permissions. Only run code you trust.</>}</p>}
       {error&&<p className="code-error" role="alert">{error}</p>}
       {job&&<div className={'code-result result-'+job.status}><div className="code-result-heading" role="status">{job.status==='running'?(job.phase==='build'?'Building…':'Running…'):job.message}{job.runtimeLabel&&<span className="runtime-label">{job.runtimeLabel}</span>}{stale&&<span>Code or interpreter changed since this output.</span>}</div>{job.output&&<pre className="code-output" tabIndex={0} aria-label="Code output">{job.output}</pre>}</div>}
     </div>

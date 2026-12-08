@@ -87,3 +87,16 @@ computer. Updating Borg does not synchronize documents between computers.
 
 Versions use **major.minor.patch**. Release notes describe what changed;
 installers support reinstalling the same version and reject downgrades.
+
+## Browser edition (optional hosting)
+
+The release also includes **Borg-browser.zip** for hosting Borg as a static
+HTTPS website. It is an alternative to installing Borg, not an additional
+installer. No public Borg website is currently provided.
+
+Open a hosted copy in desktop Chrome or Edge, choose your local Borg folder,
+and allow file access. The website edits the same files as the installed app
+and remembers your folder connection where browser permissions allow it.
+The installed app remains available for other browsers and for running code.
+
+See [browser hosting setup](docs/browser-hosting.md) for deployment and updates.

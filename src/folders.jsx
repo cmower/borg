@@ -1,11 +1,12 @@
+import {preferences} from './client.mjs';
 import React, {useEffect,useState} from 'react';
 import {ChevronRight,ChevronDown,Folder,FolderOpen,FolderPlus,Pencil,Pin,Trash2,X} from 'lucide-react';
 import {folderChoices,libraryTree} from '../lib/folders.mjs';
 
 export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,showMenu,dropTarget,busy}) {
   const [collapsed,setCollapsed]=useState(new Set());
-  useEffect(()=>{try{setCollapsed(new Set(JSON.parse(localStorage.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
-  function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{localStorage.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
+  useEffect(()=>{try{setCollapsed(new Set(JSON.parse(preferences.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
+  function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{preferences.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
   const pinned=documents.filter(d=>d.pinned),root=libraryTree(documents.filter(d=>!d.pinned),workspace);
   function branch(folder){const open=!collapsed.has(folder.id);return <div className="library-folder" key={folder.id}>
     <div data-folder-id={folder.id} className={'folder-row '+(dropTarget?.folderId===folder.id?'folder-drop':'')} onContextMenu={e=>{e.preventDefault();if(!busy)showMenu(e,folder,true);}} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showMenu(e,folder);}}}>

@@ -1,3 +1,4 @@
+import {assetURL} from './client.mjs';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {ExternalLink,ArrowUpRight,FileText,Globe} from 'lucide-react';
@@ -17,7 +18,7 @@ export function LinkPreview({loadDocument,onNavigate}) {
       const anchor=anchorFor(event.target);if(!anchor)return;
       if(anchor===active.current){cancelHide();return;}
       close();active.current=anchor;
-      const href=anchor.getAttribute('href');if(!linkedTarget(href)&&! /^(https?:\/\/|mailto:)/i.test(href))return;
+      const href=anchor.getAttribute('data-borg-href')||anchor.getAttribute('href');if(!linkedTarget(href)&&! /^(https?:\/\/|mailto:)/i.test(href))return;
       showTimer.current=setTimeout(()=>{if(!anchor.isConnected)return;setPreview(null);setError('');setHover({anchor,href});},event.type==='focusin'?0:350);
     }
     function leave(event){if(!anchorFor(event.target)&&!card.current?.contains(event.target))return;if(active.current?.contains(event.relatedTarget)||card.current?.contains(event.relatedTarget))return;clearTimeout(showTimer.current);hideTimer.current=setTimeout(close,180);}
@@ -48,7 +49,7 @@ export function LinkPreview({loadDocument,onNavigate}) {
     <div className="link-preview-kind">{internal?<FileText size={14}/>:<Globe size={14}/>} {internal?preview?.kind||'Borg document':isMail?'Email':'Website'}</div>
     {internal?<>{error?<p className="dialog-error" role="status">{error}</p>:!preview?<p role="status">Loading preview…</p>:<>
       <strong>{preview.title}</strong>{preview.trail&&<div className="link-preview-trail">{preview.trail}</div>}{preview.subtitle&&preview.subtitle!==preview.trail&&<div className="link-preview-subtitle">{preview.subtitle}</div>}
-      {preview.image&&<img className="link-preview-image" src={preview.image} alt={preview.text}/>}
+      {preview.image&&<img className="link-preview-image" src={assetURL(preview.image)} alt={preview.text}/>}
       {preview.latex!==undefined&&<div className="link-preview-math"><MathPreview latex={preview.latex} display={!preview.inline}/></div>}
       {preview.table&&<table className="link-preview-table"><tbody>{preview.table.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table>}
       {preview.text&&<p>{preview.text}</p>}{preview.sections?.length>0&&<ul>{preview.sections.map((title,i)=><li key={i}>{title}</li>)}</ul>}
