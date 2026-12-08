@@ -1,15 +1,31 @@
 import {Node,mergeAttributes} from '@tiptap/react';
+import {closeHistory} from '@tiptap/pm/history';
 import {typedListRule} from './list-input.mjs';
 import {todayTimestamp,timestampLabel,validTimestamp} from '../lib/note-tools.mjs';
 
 export const Timestamp=Node.create({
   name:'timestamp',group:'inline',inline:true,atom:true,
+  addOptions(){return {onEdit:null};},
   addAttributes(){return {value:{default:'',parseHTML:el=>el.getAttribute('data-timestamp')}};},
   parseHTML(){return [{tag:'time[data-timestamp]',getAttrs:el=>validTimestamp(el.getAttribute('data-timestamp'))?{}:false}];},
   renderHTML({node}){return ['time',{'data-timestamp':node.attrs.value,datetime:node.attrs.value.replace(' ','T'),class:'note-timestamp'},timestampLabel(node.attrs.value)];},
   renderText({node}){return timestampLabel(node.attrs.value);},
-  addCommands(){return {insertTimestamp:()=>({commands})=>commands.insertContent([{type:'timestamp',attrs:{value:todayTimestamp()}},{type:'text',text:' '}])};},
+  addCommands(){return {
+    insertTimestamp:(value=todayTimestamp())=>({commands})=>validTimestamp(value)&&commands.insertContent([{type:'timestamp',attrs:{value}},{type:'text',text:' '}]),
+    updateTimestampAt:(pos,value,expected)=>({tr,dispatch})=>{
+      if(!validTimestamp(value)||!Number.isInteger(pos)||pos<0||pos>=tr.doc.content.size)return false;
+      const node=tr.doc.nodeAt(pos);if(node?.type.name!==this.name||(expected!==undefined&&node.attrs.value!==expected))return false;
+      if(dispatch)closeHistory(tr).setNodeMarkup(pos,undefined,{...node.attrs,value});return true;
+    },
+  };},
   addKeyboardShortcuts(){return {'Mod-;':()=>this.editor.commands.insertTimestamp()};},
+  addNodeView(){const onEdit=this.options.onEdit;return ({node,editor,getPos})=>{
+    let current=node;const dom=document.createElement('time');dom.className='note-timestamp';dom.contentEditable='false';
+    function sync(){dom.textContent=timestampLabel(current.attrs.value);dom.dataset.timestamp=current.attrs.value;dom.dateTime=current.attrs.value.replace(' ','T');if(editor.isEditable&&onEdit){dom.setAttribute('role','button');dom.tabIndex=0;dom.title='Edit timestamp';dom.setAttribute('aria-label','Edit timestamp: '+timestampLabel(current.attrs.value));}}
+    function edit(event){const pos=getPos();if(!editor.isEditable||!onEdit||typeof pos!=='number')return;event.preventDefault();event.stopPropagation();editor.view.focus();editor.commands.setNodeSelection(pos);onEdit({editor,pos,anchor:dom});}
+    sync();dom.addEventListener('mousedown',event=>event.preventDefault());dom.addEventListener('click',edit);dom.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')edit(event);});
+    return {dom,update(next){if(next.type.name!=='timestamp')return false;current=next;sync();return true;},selectNode(){dom.classList.add('ProseMirror-selectednode');},deselectNode(){dom.classList.remove('ProseMirror-selectednode');},stopEvent:event=>['mousedown','click'].includes(event.type)||(event.type==='keydown'&&(event.key==='Enter'||event.key===' ')),ignoreMutation:()=>true};
+  };},
 });
 
 export const TaskList=Node.create({

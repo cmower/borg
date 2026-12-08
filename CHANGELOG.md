@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4
+
+- Choose a date and optional time when inserting a note timestamp, and click any existing timestamp to edit it. Ctrl/Cmd+; still inserts today immediately.
+- Use Ctrl/Cmd+Z to undo drag-and-drop and dialog section moves, including moves between documents with their subsections and references. Dismissing the move notification does not remove the shortcut.
+
 ## 0.6.3
 
 - Type `- [ ] ` followed by text to start a checklist. Bullet and checkbox markers render once the item text starts; checked and partly checked markers are supported too.

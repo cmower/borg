@@ -3,6 +3,7 @@ import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import {TaskList,TaskItem,Timestamp} from './note-tools.mjs';
+import {TimestampPicker} from './timestamp-picker';
 import {BorgBulletList} from './list-input.mjs';
 import {copyRichSelection} from './clipboard.mjs';
 import TextAlign from '@tiptap/extension-text-align';
@@ -52,6 +53,7 @@ const ResizableImage = Image.extend({
 
 export function RichEditor({ section, onChange, onActive, upload, onError, figureOffset=0, onNavigate }) {
   const latest = useRef({ onChange, onActive, upload, onError, onNavigate }); latest.current = { onChange, onActive, upload, onError, onNavigate };
+  const [timestampPicker,setTimestampPicker]=useState(null);
   async function insertFiles(editor, files) {
     for (const file of files) {
       try { const src = await latest.current.upload(file); if (!editor.isDestroyed) editor.chain().focus().setImage({ src, alt: file.name === 'image.png' ? '' : file.name, width: 480 }).run(); }
@@ -59,7 +61,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, BorgBulletList, TaskList, TaskItem, Timestamp],
+    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
@@ -86,12 +88,12 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     onFocus: ({ editor }) => latest.current.onActive(editor),
   }, [section.id]);
   useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
-  return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/></FigureOffsetContext.Provider>;
+  return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/>{timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}</FigureOffsetContext.Provider>;
 }
 
 export function Toolbar({ editor, upload, onError, documents=[], workspace={}, loadDocument }) {
   const [, redraw] = useState(0); const picker = useRef(); const [linkEditor,setLinkEditor]=useState(null);
-  const [colourPicker,setColourPicker]=useState(null),[tableEditor,setTableEditor]=useState(null);
+  const [colourPicker,setColourPicker]=useState(null),[tableEditor,setTableEditor]=useState(null),[timestampPicker,setTimestampPicker]=useState(null);
   useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
   const ready = editor && !editor.isDestroyed;
   const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
@@ -102,7 +104,7 @@ export function Toolbar({ editor, upload, onError, documents=[], workspace={}, l
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
     {[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
     {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
-    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}{action('Insert timestamp (Ctrl+;)',CalendarPlus,c=>c.insertTimestamp())}{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
+    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}<button aria-label="Insert timestamp (Ctrl+;)" title="Choose a timestamp; Ctrl+; inserts today" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setTimestampPicker({editor,anchor:e.currentTarget,pos:editor.state.selection.node?.type.name==='timestamp'?editor.state.selection.from:undefined})}><CalendarPlus size={18}/></button>{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
     <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>
@@ -112,6 +114,7 @@ export function Toolbar({ editor, upload, onError, documents=[], workspace={}, l
     <span className="toolbar-hint">Make room for your ideas.</span>
   </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} workspace={workspace} loadDocument={loadDocument} close={()=>setLinkEditor(null)}/>}
   {colourPicker&&!colourPicker.editor.isDestroyed&&<ColourPicker {...colourPicker} close={()=>setColourPicker(null)}/>}
+  {timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}
   {tableEditor&&!tableEditor.isDestroyed&&<TableDialog editor={tableEditor} close={()=>setTableEditor(null)}/>}
   </>;
 }
