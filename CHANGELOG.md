@@ -1,9 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+- Use Ctrl/Cmd+; to insert note timestamps, avoiding Chrome's reopen-tab shortcut. The toolbar button remains available.
+
+
 ## 0.6.0
 
 - Import Org planning dates and completion dates without leaving metadata in the body; convert checklists, note timestamps, and links between documents imported together.
-- Add editable checklists and styled timestamps (Ctrl/Cmd+Shift+T).
+- Add editable checklists and styled timestamps (Ctrl/Cmd+;).
 - Archive documents in a read-only viewer, exclude them from Agenda, and retain completed work in Review. Archives travel with library ZIPs.
 - Delete sections directly from their heading, with immediate Ctrl/Cmd+Z undo. Wrap long headings and fix word deletion in document titles.
 - Keep pinned documents above the independently scrolling library. Add folder context menus, including creating documents inside a folder.

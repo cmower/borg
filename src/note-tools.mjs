@@ -8,7 +8,7 @@ export const Timestamp=Node.create({
   renderHTML({node}){return ['time',{'data-timestamp':node.attrs.value,datetime:node.attrs.value.replace(' ','T'),class:'note-timestamp'},timestampLabel(node.attrs.value)];},
   renderText({node}){return timestampLabel(node.attrs.value);},
   addCommands(){return {insertTimestamp:()=>({commands})=>commands.insertContent([{type:'timestamp',attrs:{value:todayTimestamp()}},{type:'text',text:' '}])};},
-  addKeyboardShortcuts(){return {'Mod-Shift-t':()=>this.editor.commands.insertTimestamp()};},
+  addKeyboardShortcuts(){return {'Mod-;':()=>this.editor.commands.insertTimestamp()};},
 });
 
 export const TaskList=Node.create({
