@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'"/>
+<meta name="referrer" content="no-referrer"/><meta name="robots" content="noindex, nofollow, noarchive"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="theme-color" content="#edf6ff"/>
+<title>Local Notes · Test</title><link rel="icon" href="data:,"/></head>
+<body><main>
+  <header><div><span class="eyebrow">A SMALL BROWSER EXPERIMENT</span><h1>Local Notes<span>.</span></h1></div><span class="badge">Local files only</span></header>
+  <section id="welcome" class="card welcome">
+    <h2>A website. Your files.</h2><p>Choose a folder on your computer, write a note, then come back to see whether your browser remembers the connection.</p>
+    <p>For this test, use an empty folder. This demo edits <strong>.txt</strong> files directly in that folder.</p>
+    <div id="connect-actions" class="actions"><button id="reconnect" class="primary" hidden>Reconnect</button><button id="choose" class="primary">Choose a folder</button><button id="forget" hidden>Forget connection</button></div>
+    <p id="unsupported" hidden>This test needs desktop Chrome or Edge with local folder access enabled.</p>
+    <p class="small">The browser stores only the folder connection. It may ask for permission again when you return.</p>
+  </section>
+  <section id="workspace" class="workspace" hidden>
+    <aside class="card files"><div class="folder-label">CONNECTED FOLDER</div><strong id="folder-name"></strong><p class="small">Text files in this folder</p><div class="actions"><button id="new">+ New note</button><button id="refresh">Refresh</button></div><nav id="file-list" aria-label="Notes"></nav><div class="folder-actions"><button id="disconnect">Disconnect</button><button id="forget-open">Forget connection</button></div></aside>
+    <section class="card editor"><div class="editor-bar"><strong id="filename">Choose or create a note</strong><button id="save" class="primary" disabled>Save locally</button></div><textarea id="note" aria-label="Note text" spellcheck="true" disabled></textarea><div class="editor-footer"><span id="save-status" role="status">Ready</span><span>Ctrl / Cmd + S to save</span></div></section>
+  </section>
+  <div id="message" class="message" role="status" hidden></div>
+  <div id="recovery" class="actions" hidden><button id="download">Download unsaved note</button><button id="reload">Reload disk version</button></div>
+  <footer><p>No accounts, uploads, or analytics. Notes are read and edited on this computer.</p><p>Save before closing the tab. Closing it stops all file access.</p></footer>
+  <dialog id="new-dialog"><form id="new-form"><h2>New note</h2><label for="new-name">File name</label><input id="new-name" autocomplete="off" required maxlength="100" placeholder="My note.txt"/><p class="small">Saved as a plain-text .txt file.</p><p id="new-error" role="alert"></p><div class="actions"><button type="button" id="cancel-new">Cancel</button><button type="submit" class="primary">Create note</button></div></form></dialog>
+</main><script type="module" src="./main.mjs"></script></body></html>
