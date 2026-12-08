@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.5
+
+- Show “Completed on” with the recorded date beneath completed task headings, even when folded, and in Agenda’s Done view, archived documents, and document PDF exports. Reopening a task removes the label; historical tasks with an unknown completion date remain undated.
+- Add Next fortnight and This month agenda tabs, including overdue tasks.
+- Sort the Done view by recent or oldest completion, deadline, priority, title, or document. The selected order is remembered in this browser; recently completed is the default.
+- Fix Delete at the end of a list turning the following paragraph into a new bullet. Blank paragraphs are removed; text joins the current item with its formatting preserved.
+
 ## 0.6.4
 
 - Choose a date and optional time when inserting a note timestamp, and click any existing timestamp to edit it. Ctrl/Cmd+; still inserts today immediately.

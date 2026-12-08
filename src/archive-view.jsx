@@ -1,3 +1,4 @@
+import {CompletionStamp} from './completion-stamp';
 import React,{useState} from 'react';
 import {Archive,ArchiveRestore,Download,ChevronDown,ChevronRight} from 'lucide-react';
 import {RichBody} from './document-export';
@@ -15,7 +16,8 @@ export function ArchiveView({documents,query,open,action,busy}) {
 function ArchivedSection({section,refs}) {
   const [folded,setFolded]=useState(false);
   return <section className="archived-section" id={'section-'+section.id}><h2><button aria-label={(folded?'Expand ':'Collapse ')+section.title} aria-expanded={!folded} onClick={()=>setFolded(!folded)}>{folded?<ChevronRight size={18}/>:<ChevronDown size={18}/>}</button>{section.status&&<span className={'status-badge status-'+section.status}>{section.status}</span>}{section.priority&&<span className={'priority priority-'+section.priority}>{section.priority}</span>}<span>{section.title}</span></h2>
-    {!folded&&<><p className="print-task-details">{[section.deadline&&'Deadline: '+section.deadline,section.scheduled&&'Scheduled: '+section.scheduled,section.completedOn&&'Completed: '+section.completedOn,section.tags.map(t=>'#'+t).join(' ')].filter(Boolean).join(' · ')} <RepeatBadge repeat={section.repeat}/></p><CompletionHistory task={section}/><RichBody node={section.body} refs={refs}/>{section.children.map(child=><ArchivedSection key={child.id} section={child} refs={refs}/>)}</>}
+    <CompletionStamp task={section}/>
+    {!folded&&<><p className="print-task-details">{[section.deadline&&'Deadline: '+section.deadline,section.scheduled&&'Scheduled: '+section.scheduled,section.tags.map(t=>'#'+t).join(' ')].filter(Boolean).join(' · ')} <RepeatBadge repeat={section.repeat}/></p><CompletionHistory task={section}/><RichBody node={section.body} refs={refs}/>{section.children.map(child=><ArchivedSection key={child.id} section={child} refs={refs}/>)}</>}
   </section>;
 }
 export function ArchivedDocument({loaded,action,download,navigate}) {

@@ -5,6 +5,7 @@ import Image from '@tiptap/extension-image';
 import {TaskList,TaskItem,Timestamp} from './note-tools.mjs';
 import {TimestampPicker} from './timestamp-picker';
 import {BorgBulletList} from './list-input.mjs';
+import {ListDeleteBoundary} from './list-delete.mjs';
 import {copyRichSelection} from './clipboard.mjs';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
@@ -61,7 +62,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
+    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
