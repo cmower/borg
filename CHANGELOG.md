@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2
+
+- Complete issue #1 with a collapsible archived-document list beside Archive in the sidebar. Search archives, open them read-only, and use their context menu to restore, duplicate, export, or move to Trash.
+- The archive list scrolls independently, closes on outside click or Escape, and updates immediately when a document is archived or restored.
+
+
 ## 0.6.1
 
 - Use Ctrl/Cmd+; to insert note timestamps, avoiding Chrome's reopen-tab shortcut. The toolbar button remains available.
