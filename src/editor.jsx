@@ -3,6 +3,8 @@ import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import {TaskList,TaskItem,Timestamp} from './note-tools.mjs';
+import {BorgBulletList} from './list-input.mjs';
+import {copyRichSelection} from './clipboard.mjs';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
@@ -57,10 +59,11 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, TaskList, TaskItem, Timestamp],
+    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link: { openOnClick: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank', tabindex:'0' } } }), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, BorgBulletList, TaskList, TaskItem, Timestamp],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
+      handleDOMEvents: {copy:copyRichSelection,cut:copyRichSelection},
       handleClick(view, pos, event) {
         const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('href'));
         if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;

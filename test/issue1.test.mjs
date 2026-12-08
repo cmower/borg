@@ -31,7 +31,7 @@ test('Org checklists preserve nested, mixed, checked and partial items in the ed
   const {document}=parse('* List\n- [ ] first\n  - [X] child\n- [-] partly\n- normal\n1. [X] numbered');validateDocument(document);
   const content=document.sections[0].body.content;assert.equal(content[0].type,'taskList');assert.equal(content[0].content[0].attrs.checked,false);assert.equal(content[0].content[0].content[1].content[0].attrs.checked,true);assert.equal(content[0].content[1].attrs.partial,true);assert.equal(content[1].type,'bulletList');assert.equal(content[2].type,'taskList');
   const schema=getSchema([StarterKit,TaskList,TaskItem,Timestamp]);schema.nodeFromJSON(document.sections[0].body).check();
-  assert.deepEqual(timestampNodes('on [2026-01-02 Fri 09:12] then [2026-02-31 Tue]').map(n=>n.type),['text','timestamp','text']);assert.equal(timestampLabel('2026-01-02 09:12'),'[2026-01-02 Fri 09:12]');
+  assert.deepEqual(timestampNodes('on [2026-01-02 Fri 09:12] then [2026-02-31 Tue]').map(n=>n.type),['text','timestamp','text']);assert.equal(timestampLabel('2026-01-02 09:12'),'Fri, 2 Jan 2026 · 09:12');
 });
 test('batch Org imports resolve relative file, heading, custom ID and global ID links after filename collisions',async t=>{
   const store=await fixture(t);await store.save('target.borg',newDocument('Existing'),null);

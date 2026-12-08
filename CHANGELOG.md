@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3
+
+- Type `- [ ] ` followed by text to start a checklist. Bullet and checkbox markers render once the item text starts; checked and partly checked markers are supported too.
+- Keep the section Delete button last, on the outer edge of the heading controls.
+- Display note timestamps as readable dates in the normal text font, including imported timestamps.
+- Preserve list structure and rich formatting when copying or cutting to other editors. Plain-text paste retains bullets, numbering, checkbox states, and nested indentation.
+
 ## 0.6.2
 
 - Complete issue #1 with a collapsible archived-document list beside Archive in the sidebar. Search archives, open them read-only, and use their context menu to restore, duplicate, export, or move to Trash.
