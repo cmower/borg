@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+- Add Emacs undo with Ctrl+/, Ctrl+_ and Ctrl+X then U; support redo with Ctrl+Shift+/ or Ctrl+G followed by undo. Ctrl+V and Alt+V page down/up in Emacs mode, while Ctrl+Y yanks copied text.
+- Copy formatted selections and killed text to the system clipboard as well as Borg's internal buffer, so Alt+W works when pasting into other applications. Keep normal browser shortcuts when Emacs mode is disabled.
+- Highlight open TODO, NEXT and WAITING tasks in the document outline with a subtle theme-coloured background, an open circle and a status label.
+
 ## 2.0.0
 
 - Add Borg Desktop for Windows, macOS and Linux, with a dedicated sandboxed window and optional Emacs bindings. Keep the original browser-launching installers and the static browser edition, with additional desktop installers in each release.

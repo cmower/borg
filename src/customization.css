@@ -31,6 +31,12 @@ body,.main-shell{background:var(--page,#fff);color:var(--ink,#25384b)}
 .tiptap{font-size:var(--writing-size,15px);color:var(--ink)}
 .tiptap a{color:var(--blue)}
 .outline{padding-left:12px;padding-right:12px}.outline-section,[id^=reference-]{scroll-margin-top:145px}
+.outline>button{border-radius:6px;margin-bottom:3px;padding-right:6px}.outline>button>svg{flex-shrink:0}
+.outline>button>.outline-item-text{min-width:0;display:flex;flex-direction:column;align-items:flex-start;white-space:normal}
+.outline-label{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.outline>button.outline-open{background:color-mix(in srgb,var(--blue) 8%,var(--page));color:var(--blue);font-weight:650}
+.outline>button.outline-open:hover{background:color-mix(in srgb,var(--blue) 14%,var(--page))}
+.outline-task-status{font-size:9px;font-weight:650;letter-spacing:.04em}
 .top-folded .outline-section,.top-folded [id^=reference-]{scroll-margin-top:60px}
 .properties,.tiptap blockquote,.code-controls,.code-feedback,.code-block-node{background:var(--soft);border-color:var(--line)}
 .modal,.timestamp-picker,.search-dialog,.document-menu,.link-hover-card,.table-context-menu,.table-shading-picker{background:var(--page);color:var(--ink);border-color:var(--line)}
