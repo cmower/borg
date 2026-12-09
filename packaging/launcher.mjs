@@ -2,16 +2,16 @@ import fs from 'node:fs/promises';
 import {openSync, closeSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {validateFolder} from './validate-folder.mjs';
+import {electronExecutable} from './desktop-policy.mjs';
+import {preferencesDirectory} from './installation-paths.mjs';
 
-const app = path.dirname(fileURLToPath(import.meta.url));
-export const settingsDir = process.env.BORG_SETTINGS_DIR || (process.platform === 'win32'
-  ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Borg')
-  : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'Borg')
-  : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'borg'));
+const app = process.env.BORG_APP_ROOT || path.dirname(fileURLToPath(import.meta.url));
+const desktopEdition=process.env.BORG_DESKTOP==='1'||(await json(path.join(app,'borg-package.json')))?.edition==='desktop';
+export const settingsDir = preferencesDirectory(desktopEdition);
 const settingsFile = path.join(settingsDir, 'settings.json');
 const stateFile = path.join(settingsDir, 'server.json');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -22,7 +22,7 @@ async function writeJSON(file, value) {
   await fs.writeFile(temp, JSON.stringify(value), {mode:0o600});
   await fs.rename(temp, file);
 }
-export async function settings() {return await json(settingsFile) || {root:path.join(os.homedir(), 'borg')};}
+export async function settings() {return await json(settingsFile) || (desktopEdition&&!process.env.BORG_SETTINGS_DIR?await json(path.join(preferencesDirectory(false),'settings.json')):null) || {root:path.join(os.homedir(), 'borg')};}
 export async function configure(root) {
   root = await validateFolder(root,app);
   await writeJSON(settingsFile, {root});
@@ -62,6 +62,11 @@ async function withLock(action) {
   throw new Error('Another Borg launcher is busy. Try again in a moment.');
 }
 export async function stop() {
+  const desktop=await json(path.join(settingsDir,'desktop.json'));
+  if(desktop?.app===app&&Number.isInteger(desktop.pid)){
+    let alive=true;try{process.kill(desktop.pid,0);}catch(e){if(e.code==='ESRCH')alive=false;else throw e;}
+    if(alive)throw new Error('Close the Borg desktop window before updating or stopping Borg. Your edits will be saved when it closes.');
+  }
   const state = await running();
   if(!state) return;
   const config = await (await request(state.port, '/api/config')).json();
@@ -75,7 +80,7 @@ export async function stop() {
   }
   throw new Error('Borg is still finishing work. Please try again shortly.');
 }
-export async function launch({browser=true}={}) {
+export async function launch({browser=true,externalBrowser=false}={}) {
   const state = await withLock(async () => {
     const config = await settings();
     await fs.mkdir(config.root, {recursive:true});
@@ -101,8 +106,13 @@ export async function launch({browser=true}={}) {
     throw new Error(`Borg could not start. See ${log} for details.`);
   });
   const url = `http://127.0.0.1:${state.port}`;
-  if(browser) await openBrowser(url);
+  if(browser)await (externalBrowser||!desktopEdition?openBrowser(url):openDesktop());
   return url;
+}
+async function openDesktop(){
+  const executable=electronExecutable(path.join(app,'desktop'));
+  const child=spawn(executable,[path.join(app,'desktop-main.mjs')],{detached:true,windowsHide:false,stdio:'ignore',env:{...process.env,BORG_SETTINGS_DIR:settingsDir}});
+  await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();
 }
 async function openBrowser(url) {
   const [command,args] = process.platform === 'win32' ? ['rundll32.exe',['url.dll,FileProtocolHandler',url]]
@@ -113,7 +123,7 @@ async function openBrowser(url) {
   });
 }
 async function serve() {
-  const {createServer} = await import('./server.mjs');
+  const {createServer} = await import(pathToFileURL(path.join(app,'server.mjs')).href);
   const instance = randomUUID();
   let quitting = false;
   const server = await createServer({root:process.env.BORG_HOME, instance, onShutdown:()=>setTimeout(quit, 50)});
@@ -137,7 +147,7 @@ if(process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.met
     else if(command === '--configure') console.log(await withLock(async()=>{const root=await validateFolder(process.argv[3],app);await stop();return configure(root);}));
     else if(command === '--settings') console.log(JSON.stringify(await settings()));
     else if(command === '--stop') await withLock(stop);
-    else if(command === '--launch' || !command) console.log(await launch({browser:!process.argv.includes('--no-browser')}));
+    else if(command === '--launch' || !command) console.log(await launch({browser:!process.argv.includes('--no-browser'),externalBrowser:process.argv.includes('--browser')}));
     else throw new Error('Unknown launcher option.');
   } catch(e) {console.error(e.message);process.exitCode=1;}
 }

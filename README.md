@@ -1,26 +1,34 @@
 # Borg — Browser Org
 
-Borg is a local, browser-based workspace for notes, outlines, tasks, and agendas,
-inspired by Emacs Org mode. Your documents and images stay on your computer.
+Borg is a local workspace for notes, outlines, tasks, and agendas, inspired by
+Emacs Org mode. Use it in your browser or as a desktop app. Your documents and
+images stay on your computer.
 
 ## Download
 
 Get the installer from the [latest GitHub release](https://github.com/cmower/borg/releases/latest),
 under **Assets**. Sign in to GitHub with access to this repository.
 
-| Operating system | Download |
-| --- | --- |
-| Windows 10/11, 64-bit | `Assimilate.exe` |
-| macOS | Apple Silicon: `Assimilate-darwin-arm64.zip` · Intel: `Assimilate-darwin-x64.zip` |
-| Linux | Intel/AMD: `Assimilate-linux-x64.tar.gz` · ARM: `Assimilate-linux-arm64.tar.gz` |
+| Operating system | Opens in your browser | Dedicated desktop app |
+| --- | --- | --- |
+| Windows 10/11, 64-bit | `Assimilate.exe` | `Assimilate-desktop.exe` |
+| macOS, Apple Silicon | `Assimilate-darwin-arm64.zip` | `Assimilate-desktop-darwin-arm64.zip` |
+| macOS, Intel | `Assimilate-darwin-x64.zip` | `Assimilate-desktop-darwin-x64.zip` |
+| Linux, Intel/AMD | `Assimilate-linux-x64.tar.gz` | `Assimilate-desktop-linux-x64.tar.gz` |
+| Linux, ARM | `Assimilate-linux-arm64.tar.gz` | `Assimilate-desktop-linux-arm64.tar.gz` |
 
-Choose **one installer** for your computer. Windows has one download. macOS and
-Linux have two builds because Intel/AMD and ARM processors need different bundled
+Choose an edition and the installer for your computer. **Borg Desktop** has its
+own window and supports optional Emacs key bindings. **Borg** opens in your web
+browser. You can install both and select the same document folder; no conversion
+is needed. The desktop download is larger because it bundles the browser engine.
+
+macOS and Linux have two builds because Intel/AMD and ARM processors need different bundled
 runtimes. These are alternatives, not extra installation steps. On macOS, **About
 This Mac** shows your chip; on Linux, `uname -m` shows `x86_64` (x64) or `aarch64`
 (arm64). The `.sha256` files are optional download checksums.
 
-You need a modern web browser. The installers include the runtime and app;
+The browser edition needs a modern web browser. Desktop includes its own engine.
+Both installers include the runtime and app;
 no separate Node.js, Git, or Codex installation is needed. Choose an installer
 above rather than GitHub's **Source code** archives.
 
@@ -29,16 +37,15 @@ operating system may show a warning; workplace installation policies may apply.
 
 ## Windows
 
-1. Download and run **Assimilate.exe**.
+1. Download and run **Assimilate.exe** or **Assimilate-desktop.exe**.
 2. Choose where to keep your Borg documents. The default is
    `C:\Users\your-name\borg`.
 3. Choose whether to create a desktop shortcut, then finish setup.
-4. Open **Borg** from the Start menu or desktop. It starts the local server and
-   opens Borg in your default browser.
+4. Open **Borg** (browser) or **Borg Desktop** from the Start menu or desktop.
 
 Installation is for your account and does not require administrator access.
-Closing the browser leaves Borg running. Use **Stop Borg** in the Start menu to
-stop it after your edits have saved.
+Closing the window leaves the local server running. Use the matching **Stop Borg**
+or **Stop Borg Desktop** shortcut to stop it after closing the app.
 
 ## macOS
 
@@ -46,13 +53,17 @@ stop it after your edits have saved.
 2. Extract the ZIP and open **Assimilate.command** in the extracted folder.
 3. Choose your document folder (default: `~/borg`) and whether to create a
    desktop shortcut.
-4. Open **Borg** from `~/Applications/Borg.app` or its desktop shortcut.
+4. Open `~/Applications/Borg.app` or `~/Applications/Borg Desktop.app`, depending
+   on your chosen edition, or use its desktop shortcut.
 
 To stop the local server after saving, run this in Terminal:
 
 ```sh
 ~/Applications/Borg.app/Contents/MacOS/borg --stop
 ```
+
+For the desktop edition, close its window first and use
+`"$HOME/Applications/Borg Desktop.app/Contents/MacOS/borg" --stop`.
 
 ## Linux
 
@@ -65,18 +76,21 @@ To stop the local server after saving, run this in Terminal:
 
 3. Choose your document folder (default: `~/borg`) and whether to create a
    desktop shortcut.
-4. Open **Borg** from your applications menu or desktop. Some desktops require
+4. Open **Borg** or **Borg Desktop** from your applications menu or desktop. Some desktops require
    marking the desktop shortcut as trusted first.
 
-The app installs to `~/.local/share/borg`. Use **Stop Borg** in the applications
-menu to stop its local server after saving.
+The editions install to `~/.local/share/borg` and `~/.local/share/borg-desktop`.
+Use the matching **Stop Borg** or **Stop Borg Desktop** entry in the applications
+menu after closing the app. A graphical Linux desktop with Chromium's system
+libraries and user namespaces enabled is required for Borg Desktop.
 
 ## Update Borg
 
-1. Wait for **Saved locally** in Borg, then close its browser tabs.
+1. Wait for **Saved locally**, then close Borg's browser tabs and desktop window.
 2. Download the installer for your OS from the
    [latest release](https://github.com/cmower/borg/releases/latest).
-3. Run it again, following the same steps as above. Assimilate detects the
+3. Download the same edition you installed. Run it again, following the same
+   steps as above. Assimilate detects the
    installed version, remembers your document folder, stops the installed server,
    and updates the app while preserving your notes.
 4. Open Borg again. Check **Help** for the installed version.
@@ -97,6 +111,7 @@ installer. No public Borg website is currently provided.
 Open a hosted copy in desktop Chrome or Edge, choose your local Borg folder,
 and allow file access. The website edits the same files as the installed app
 and remembers your folder connection where browser permissions allow it.
-The installed app remains available for other browsers and for running code.
+The installed editions also support running code locally. Emacs bindings are
+available only in Borg Desktop because browsers reserve some of those shortcuts.
 
 See [browser hosting setup](docs/browser-hosting.md) for deployment and updates.

@@ -1,4 +1,5 @@
 export const browserMode = import.meta.env.MODE === 'web';
+export const desktopMode = !browserMode && globalThis.borgDesktop?.isDesktop === true;
 export const appBase = import.meta.env.BASE_URL;
 let handler;
 export function setLocalHandler(value) { handler=value; }

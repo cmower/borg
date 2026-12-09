@@ -13,7 +13,14 @@ const data=path.join(temp,'Notes with spaces – test'), prefs=path.join(temp,'s
 const node=path.join(payload,'runtime',process.platform==='win32'?'node.exe':'node');
 const env={...process.env,BORG_SETTINGS_DIR:prefs};
 const command=(...args)=>exec(node,[path.join(payload,'launcher.mjs'),...args],{env,windowsHide:true,timeout:45000});
+const marker=JSON.parse(await fs.readFile(path.join(payload,'borg-package.json'),'utf8'));
 try {
+  if(marker.edition==='desktop'){
+    const {electronExecutable}=await import('../packaging/desktop-policy.mjs');
+    await fs.access(electronExecutable(path.join(payload,'desktop')));
+    for(const name of ['desktop-main.mjs','desktop-preload.cjs','desktop-policy.mjs','installation-paths.mjs'])await fs.access(path.join(payload,name));
+    assert.ok(marker.electron);
+  }
   await command('--configure',data);
   assert.equal(JSON.parse((await command('--settings')).stdout).root,await fs.realpath(data));
   const launches=await Promise.all([command('--launch','--no-browser'),command('--launch','--no-browser')]);
@@ -27,6 +34,8 @@ try {
   assert.equal((await fetch(base+'/api/app/quit',{method:'POST',headers:{...headers,Origin:'https://example.com'}})).status,403);
   assert.equal((await fetch(base+'/api/library.zip',{headers})).status,200,'Packaged server must include fflate');
   const before=await fs.readFile(path.join(data,doc.id),'utf8');
+  await fs.writeFile(path.join(prefs,'desktop.json'),JSON.stringify({pid:process.pid,app:payload}));
+  try{await assert.rejects(command('--stop'),/Close the Borg desktop window/);}finally{await fs.unlink(path.join(prefs,'desktop.json'));}
   await command('--stop');
   const newBase=(await command('--launch','--no-browser')).stdout.trim();
   const docs=await (await fetch(newBase+'/api/documents')).json();assert.ok(docs.documents.some(d=>d.id===doc.id));

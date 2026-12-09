@@ -1,6 +1,6 @@
 import {SettingsContext,SettingsDialog} from './settings';
 import {defaultSettings,themeVariables} from '../lib/settings.mjs';
-import {browserMode,appBase,preferences,request} from './client.mjs';
+import {browserMode,desktopMode,appBase,preferences,request} from './client.mjs';
 import {createAutosave} from '../lib/autosave.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -121,9 +121,10 @@ function App({disconnect}) {
     const unload=e=>{ if(dirty.current || pending.current) { e.preventDefault(); e.returnValue=''; } };
     const hidden=()=>{if(document.visibilityState==='hidden')flush().catch(()=>{});};
     window.addEventListener('beforeunload',unload);document.addEventListener('visibilitychange',hidden);
-    return ()=>{window.removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',hidden);timer.current.cancel();};
+    const removeClose=desktopMode?globalThis.borgDesktop.onBeforeClose(()=>flush()):null;
+    return ()=>{removeClose?.();window.removeEventListener('beforeunload',unload);document.removeEventListener('visibilitychange',hidden);timer.current.cancel();};
   },[]);
-  useEffect(()=>{ const key=e=>{ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key==='Enter'&&!e.repeat&&!document.querySelector('[role=dialog]')) { e.preventDefault();if(config&&!busy)setQuickOpen(true); } if((e.ctrlKey||e.metaKey)&&e.key==='s') { e.preventDefault(); flush().catch(()=>{}); } if((e.ctrlKey||e.metaKey)&&e.key==='k' && !workspace.settings?.emacs && editor && !editor.isDestroyed) { e.preventDefault(); document.querySelector('[aria-label="Add link"]')?.click(); } }; window.addEventListener('keydown',key); return ()=>window.removeEventListener('keydown',key); });
+  useEffect(()=>{ const key=e=>{ if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key==='Enter'&&!e.repeat&&!document.querySelector('[role=dialog]')) { e.preventDefault();if(config&&!busy)setQuickOpen(true); } if((e.ctrlKey||e.metaKey)&&e.key==='s') { e.preventDefault(); flush().catch(()=>{}); } if((e.ctrlKey||e.metaKey)&&e.key==='k' && !(desktopMode&&workspace.settings?.emacs) && editor && !editor.isDestroyed) { e.preventDefault(); document.querySelector('[aria-label="Add link"]')?.click(); } }; window.addEventListener('keydown',key); return ()=>window.removeEventListener('keydown',key); });
   useEffect(()=>{ const focus=()=>{ if(!dirty.current && !pending.current) refresh().catch(()=>{}); }; window.addEventListener('focus',focus); return ()=>window.removeEventListener('focus',focus); },[]);
   function canUndoStructure(){return undo&&undo.fileId===state.current?.id&&undo.generation===generation.current;}
   function undoStructure(){if(!canUndoStructure()||busy||actionLock.current)return;if(undo.moveToken){undoSectionMove(undo.moveToken);return;}change(()=>undo.document);setEpoch(n=>n+1);setEditor(null);setUndo(null);}
@@ -149,7 +150,7 @@ function App({disconnect}) {
     setStatus('Adding image…'); const result=await api('/api/images',{method:'POST',headers:{'Content-Type':file.type},body:file}); return result.src;
   }
   async function loadLinkDocument(id) { return state.current?.id===id?structuredClone(state.current.document):(await api('/api/document/'+encodeURIComponent(id))).document; }
-  useEffect(()=>{const find=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!e.altKey){if(workspace.settings?.emacs&&!e.shiftKey&&e.target.closest?.('.tiptap'))return;e.preventDefault();if(!document.querySelector('[role=dialog]'))showSearch();}};window.addEventListener('keydown',find);return()=>window.removeEventListener('keydown',find);});
+  useEffect(()=>{const find=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'&&!e.altKey){if(desktopMode&&workspace.settings?.emacs&&!e.shiftKey&&e.target.closest?.('.tiptap'))return;e.preventDefault();if(!document.querySelector('[role=dialog]'))showSearch();}};window.addEventListener('keydown',find);return()=>window.removeEventListener('keydown',find);});
   async function showSearch() { try { await flush(); setSearching(true); } catch(e) { setError(e.message); } }
   async function downloadLibrary() {
     if(actionLock.current)return;actionLock.current=true;setBusy(true);

@@ -18,7 +18,7 @@ jobs:
           - {os: ubuntu-24.04, target: linux-x64}
           - {os: ubuntu-24.04-arm, target: linux-arm64}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +42,22 @@ jobs:
         if: runner.os != 'Windows'
         env:
           BORG_TEST_PAYLOAD: ${{ steps.package.outputs.payload }}
+        run: node scripts/test-unix-installer.mjs
+      - id: desktop
+        name: Build additional desktop installer
+        run: node scripts/package.mjs ${{ matrix.target }} --desktop
+      - name: Test desktop package and bundled server
+        env:
+          BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
+        run: node scripts/smoke-package.mjs
+      - name: Test Windows desktop installation and upgrade
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/test-windows-installer.ps1 -Installer ./release/Assimilate-desktop.exe -AppName 'Borg Desktop'
+      - name: Test Unix desktop installation and upgrade
+        if: runner.os != 'Windows'
+        env:
+          BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
         run: node scripts/test-unix-installer.mjs
       - uses: actions/upload-artifact@v4
         with:

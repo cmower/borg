@@ -2,9 +2,35 @@ import {Extension} from '@tiptap/react';
 import {Plugin,Selection,TextSelection} from '@tiptap/pm/state';
 import {joinBackward,joinForward} from '@tiptap/pm/commands';
 let killBuffer=null;
+const verticalMotion='borg-emacs-vertical';
+
+// Let the browser find the adjacent visual line: a character's height does not
+// include paragraph spacing, wrapped lines, headings, or list layout.
+export function verticalPosition(view,head,direction,goalX){
+  const selection=view.dom.ownerDocument.getSelection();
+  if(!selection?.modify)return null;
+  const original={anchor:selection.anchorNode,anchorOffset:selection.anchorOffset,focus:selection.focusNode,focusOffset:selection.focusOffset};
+  const point=view.domAtPos(head);let position=head;
+  try{
+    selection.collapse(point.node,point.offset);
+    selection.modify('move',direction<0?'backward':'forward','line');
+    if(selection.focusNode&&view.dom.contains(selection.focusNode))position=view.posAtDOM(selection.focusNode,selection.focusOffset);
+    if(position!==head){
+      const line=view.coordsAtPos(position),hit=view.posAtCoords({left:goalX,top:(line.top+line.bottom)/2});
+      if(hit&&view.state.doc.resolve(hit.pos).parent.isTextblock){
+        const rect=view.coordsAtPos(hit.pos);
+        if(Math.abs((rect.top+rect.bottom-line.top-line.bottom)/2)<2)position=hit.pos;
+      }
+    }
+  }finally{
+    if(original.anchor&&original.focus)selection.setBaseAndExtent(original.anchor,original.anchorOffset,original.focus,original.focusOffset);
+  }
+  return position;
+}
 export function emacsAction(state,action,storage,dispatch,view){
   const {selection,doc}=state,{$head,from,to}=selection;
-  const send=tr=>{dispatch?.(tr.scrollIntoView());return true;};
+  const vertical=action==='up'||action==='down';if(!vertical)storage.goalX=null;
+  const send=tr=>{if(vertical)tr.setMeta(verticalMotion,true);dispatch?.(tr.scrollIntoView());return true;};
   const move=pos=>send(state.tr.setSelection(TextSelection.between(doc.resolve(storage.mark??Math.max(0,Math.min(doc.content.size,pos))),doc.resolve(Math.max(0,Math.min(doc.content.size,pos))))));
   const cut=(a,b)=>{if(a===b)return true;killBuffer=doc.slice(a,b);storage.mark=null;return send(state.tr.delete(a,b));};
   if(action==='mark'){storage.mark=selection.head;return true;}
@@ -31,7 +57,10 @@ export function emacsAction(state,action,storage,dispatch,view){
   if(action==='word-left')return move(left());
   if(action==='word-right')return move(right());
   if(action==='up'||action==='down'){
-    if(!view)return false;const rect=view.coordsAtPos(selection.head),step=Math.max(16,rect.bottom-rect.top)*(action==='up'?-1:1),hit=view.posAtCoords({left:rect.left+1,top:(rect.top+rect.bottom)/2+step});return hit?move(hit.pos):true;
+    if(!view)return false;
+    storage.goalX??=view.coordsAtPos(selection.head).left;
+    const position=verticalPosition(view,selection.head,action==='up'?-1:1,storage.goalX);
+    return position===null?false:move(position);
   }
   if(action==='kill-word')return cut(selection.head,right());
   if(action==='backspace-word')return cut(left(),selection.head);
@@ -52,15 +81,15 @@ export function emacsAction(state,action,storage,dispatch,view){
 }
 export const EmacsKeys=Extension.create({
   name:'emacsKeys',priority:1100,
-  addStorage(){return {enabled:false,mark:null};},
+  addStorage(){return {enabled:false,mark:null,goalX:null};},
   addProseMirrorPlugins(){const storage=this.storage;return [new Plugin({
     props:{handleKeyDown(view,event){
       if(!storage.enabled||event.isComposing||event.target.closest?.('input,textarea,select'))return false;
       const key=event.key.toLowerCase();let action;
       if(event.ctrlKey&&!event.altKey&&!event.metaKey&&!event.shiftKey)action={a:'start',e:'end',b:'backward',f:'forward',p:'up',n:'down',d:'delete',h:'backspace',k:'kill',y:'yank',' ':'mark',g:'cancel',w:'cut'}[key];
-      if(event.altKey&&!event.ctrlKey&&!event.metaKey)action={b:'word-left',f:'word-right',d:'kill-word',backspace:'backspace-word',w:'copy'}[key];
+      if(event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey)action={b:'word-left',f:'word-right',p:'up',n:'down',d:'kill-word',backspace:'backspace-word',w:'copy'}[key];
       if(!action)return false;return emacsAction(view.state,action,storage,tr=>view.dispatch(tr),view);
     }},
-    state:{init:()=>null,apply(tr){if(storage.mark!==null&&tr.docChanged)storage.mark=tr.mapping.map(storage.mark);return null;}}
+    state:{init:()=>null,apply(tr){if(storage.mark!==null&&tr.docChanged)storage.mark=tr.mapping.map(storage.mark);if((tr.selectionSet||tr.docChanged)&&!tr.getMeta(verticalMotion))storage.goalX=null;return null;}}
   })];}
 });

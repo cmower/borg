@@ -1,7 +1,7 @@
 import {StyledImage,CropDialog} from './image-style';
 import {SettingsContext} from './settings';
 import {EmacsKeys} from './emacs.mjs';
-import {assetURL,appBase} from './client.mjs';
+import {assetURL,appBase,desktopMode} from './client.mjs';
 import {BorgLink} from './link-paths.mjs';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
@@ -96,7 +96,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     onUpdate: ({ editor }) => latest.current.onChange(editor.getJSON()),
     onFocus: ({ editor }) => latest.current.onActive(editor),
   }, [section.id]);
-  useEffect(()=>{if(editor)editor.storage.emacsKeys.enabled=!!settings.emacs;},[editor,settings.emacs]);
+  useEffect(()=>{if(editor)editor.storage.emacsKeys.enabled=desktopMode&&!!settings.emacs;},[editor,settings.emacs]);
   useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
   return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/>{timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}</FigureOffsetContext.Provider>;
 }

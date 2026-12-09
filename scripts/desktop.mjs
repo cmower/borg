@@ -1,0 +1,11 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {spawn} from 'node:child_process';
+import {electronRuntime,electronVersion} from './electron-runtime.mjs';
+import {electronExecutable} from '../packaging/desktop-policy.mjs';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),runtime=path.join(root,'.cache','electron-'+electronVersion+'-'+process.platform+'-'+process.arch);
+const executable=electronExecutable(runtime);
+if(!await fs.stat(executable).catch(()=>null))await electronRuntime(process.platform+'-'+process.arch,runtime);
+const child=spawn(executable,[path.join(root,'packaging','desktop-main.mjs')],{detached:true,stdio:'ignore',windowsHide:false,env:{...process.env,BORG_APP_ROOT:root,BORG_NODE:process.execPath}});
+await new Promise((resolve,reject)=>{child.once('spawn',resolve);child.once('error',reject);});child.unref();

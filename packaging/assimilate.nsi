@@ -12,9 +12,13 @@ Unicode true
 !ifndef SHORTCUT_NAME
 !define SHORTCUT_NAME "Borg"
 !endif
-Name "Assimilate — Borg Setup"
+Name "Assimilate — ${SHORTCUT_NAME} Setup"
 OutFile "${OUTPUT}"
+!ifdef DESKTOP_APP
+InstallDir "$LOCALAPPDATA\Programs\Borg Desktop"
+!else
 InstallDir "$LOCALAPPDATA\Programs\Borg"
+!endif
 InstallDirRegKey HKCU "${REGKEY}" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -22,7 +26,7 @@ BrandingText "Borg · browser org"
 Icon "${PAYLOAD}\borg.ico"
 UninstallIcon "${PAYLOAD}\borg.ico"
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey /LANG=1033 "ProductName" "Assimilate — Borg Setup"
+VIAddVersionKey /LANG=1033 "ProductName" "Assimilate — ${SHORTCUT_NAME} Setup"
 VIAddVersionKey /LANG=1033 "FileDescription" "Borg installer"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Borg contributors"
@@ -41,7 +45,7 @@ Var VersionMessage
 Page custom Preferences PreferencesLeave
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\Borg.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Borg"
+!define MUI_FINISHPAGE_RUN_TEXT "Open ${SHORTCUT_NAME}"
 !insertmacro MUI_PAGE_FINISH
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "Borg will be removed from this account. Your document folder and saved preferences will be kept. Save your edits before continuing."
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -105,10 +109,10 @@ Function Preferences
   ${NSD_OnClick} $0 BrowseFolder
   ${NSD_CreateLabel} 0 47u 100% 28u "The default is your home folder's borg directory. An existing Borg library can be selected; its documents are preserved."
   Pop $0
-  ${NSD_CreateCheckbox} 0 84u 100% 16u "Create a Borg desktop shortcut"
+  ${NSD_CreateCheckbox} 0 84u 100% 16u "Create a ${SHORTCUT_NAME} desktop shortcut"
   Pop $DesktopCheck
   ${NSD_SetState} $DesktopCheck $DesktopIcon
-  ${NSD_CreateLabel} 0 110u 100% 28u "Borg and Stop Borg will also be available from the Start menu. App files are installed separately in your local Programs folder."
+  ${NSD_CreateLabel} 0 110u 100% 28u "${SHORTCUT_NAME} and Stop ${SHORTCUT_NAME} will also be available from the Start menu. App files are installed separately in your local Programs folder."
   Pop $0
   nsDialogs::Show
 FunctionEnd
@@ -170,8 +174,8 @@ Section "Borg"
   WriteRegStr HKCU "${REGKEY}" "DataDir" "$DataDir"
   WriteRegStr HKCU "${REGKEY}" "DesktopIcon" "$DesktopIcon"
   CreateDirectory "$SMPROGRAMS\${SHORTCUT_NAME}"
-  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\Borg.lnk" "$INSTDIR\Borg.exe" "" "$INSTDIR\borg.ico"
-  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\Stop Borg.lnk" "$INSTDIR\Borg.exe" "--stop" "$INSTDIR\borg.ico"
+  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk" "$INSTDIR\Borg.exe" "" "$INSTDIR\borg.ico"
+  CreateShortcut "$SMPROGRAMS\${SHORTCUT_NAME}\Stop ${SHORTCUT_NAME}.lnk" "$INSTDIR\Borg.exe" "--stop" "$INSTDIR\borg.ico"
   ${If} $DesktopIcon == ${BST_CHECKED}
     CreateShortcut "$DESKTOP\${SHORTCUT_NAME}.lnk" "$INSTDIR\Borg.exe" "" "$INSTDIR\borg.ico"
   ${Else}
@@ -179,7 +183,7 @@ Section "Borg"
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "${REGKEY}\Uninstall" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "DisplayName" "Borg"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "DisplayName" "${SHORTCUT_NAME}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}" "DisplayIcon" "$INSTDIR\borg.ico"
@@ -201,8 +205,8 @@ Section "Uninstall"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$DESKTOP\${SHORTCUT_NAME}.lnk"
-  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\Borg.lnk"
-  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\Stop Borg.lnk"
+  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\${SHORTCUT_NAME}.lnk"
+  Delete "$SMPROGRAMS\${SHORTCUT_NAME}\Stop ${SHORTCUT_NAME}.lnk"
   RMDir "$SMPROGRAMS\${SHORTCUT_NAME}"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${SHORTCUT_NAME}"
   DeleteRegValue HKCU "${REGKEY}" "InstallDir"

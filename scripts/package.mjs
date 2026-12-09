@@ -5,9 +5,11 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {electronRuntime,electronVersion} from './electron-runtime.mjs';
 
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const target=process.argv[2]||`${process.platform}-${process.arch}`;
+const desktop=process.argv.includes('--desktop'),appName=desktop?'Borg Desktop':'Borg';
 const runtimes={
   'win32-x64':['win-x64.zip','7f8cb5585b380e593928948c25f94dedea987f5f5a8d51fbbf3b2a1511cc8772'],
   'darwin-arm64':['darwin-arm64.tar.gz','fceeebf57c1f4f18aa6aa92114e60e3a55fa8a31210fffac52a2886b24a957c6'],
@@ -26,7 +28,7 @@ const cache=path.join(repo,'.cache','packaging'), output=path.join(repo,'release
 await fs.mkdir(cache,{recursive:true});await fs.mkdir(output,{recursive:true});
 const staging=await fs.mkdtemp(path.join(process.env.BORG_PACKAGE_TMP || cache,'borg-build-'));
 const bundle=path.join(staging,'distribution');
-const payload=mac?path.join(bundle,'Borg.app','Contents','Resources'):path.join(bundle,'Borg');
+const payload=mac?path.join(bundle,appName+'.app','Contents','Resources'):path.join(bundle,'Borg');
 await fs.mkdir(payload,{recursive:true});
 const run=(command,args)=>execFileSync(command,args,{stdio:'inherit',cwd:repo});
 async function download(url,filename,hash) {
@@ -55,9 +57,10 @@ for(const name of ['dist','lib','docs']) await fs.cp(path.join(repo,name),path.j
 await fs.copyFile(path.join(repo,'server.mjs'),path.join(payload,'server.mjs'));
 await fs.copyFile(path.join(repo,'packaging','launcher.mjs'),path.join(payload,'launcher.mjs'));
 await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(payload,'validate-folder.mjs'));
+for(const name of ['desktop-policy.mjs','installation-paths.mjs',...(desktop?['desktop-main.mjs','desktop-preload.cjs']:[])])await fs.copyFile(path.join(repo,'packaging',name),path.join(payload,name));
 await fs.copyFile(path.join(repo,'public','borg.ico'),path.join(payload,'borg.ico'));
 await fs.copyFile(path.join(repo,'README.md'),path.join(payload,'README.md'));
-await fs.writeFile(path.join(payload,'borg-package.json'),JSON.stringify({app:'borg',version,target,node:nodeVersion}));
+await fs.writeFile(path.join(payload,'borg-package.json'),JSON.stringify({app:'borg',version,target,node:nodeVersion,edition:desktop?'desktop':'browser',...(desktop?{electron:electronVersion}:{})}));
 await fs.writeFile(path.join(payload,'package.json'),JSON.stringify({name:'borg',version,type:'module',private:true}));
 const require=createRequire(import.meta.url);
 let fflate=path.dirname(require.resolve('fflate'));
@@ -99,6 +102,9 @@ if(!win) {
   }
   await permissions(payload);
 }
+// Extract after normalising app permissions: Electron contains executable
+// helpers and macOS framework symlinks whose original modes must be preserved.
+if(desktop)await electronRuntime(target,path.join(payload,'desktop'));
 let artifact;
 if(win) {
   const csc=process.env.CSC || path.join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
@@ -115,8 +121,9 @@ if(win) {
     const nsisArchive=await download('https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z','nsis-3.0.4.1.7z','9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa');
     const tools=path.join(staging,'nsis');await fs.mkdir(tools);run('tar',['-xf',nsisArchive,'-C',tools]);nsis=path.join(tools,'Bin','makensis.exe');
   }
-  artifact=path.join(output,'Assimilate.exe');
+  artifact=path.join(output,desktop?'Assimilate-desktop.exe':'Assimilate.exe');
   const defines=[`/DPAYLOAD=${payload}`,`/DOUTPUT=${artifact}`,`/DVERSION=${version}`,`/DREMOVE_FILES=${remove}`,`/DVALIDATOR=${path.join(repo,'packaging','validate-folder.mjs')}`];
+  if(desktop)defines.push('/DDESKTOP_APP=1','/DREGKEY=Software\\BorgDesktop','/DSHORTCUT_NAME=Borg Desktop');
   if(process.env.BORG_INSTALLER_TEST==='1')defines.push('/DREGKEY=Software\\BorgInstallerTest','/DSHORTCUT_NAME=Borg Installer Test');
   run(nsis,['/V2',...defines,path.join(repo,'packaging','assimilate.nsi')]);
 } else {
@@ -127,13 +134,13 @@ if(win) {
     const chunks=[['ic07',128],['ic08',256],['ic09',512],['ic10',1024]].map(([type,size])=>{const data=png(size),header=Buffer.alloc(8);header.write(type);header.writeUInt32BE(data.length+8,4);return Buffer.concat([header,data]);});
     const header=Buffer.alloc(8);header.write('icns');header.writeUInt32BE(8+chunks.reduce((n,c)=>n+c.length,0),4);
     await fs.writeFile(path.join(payload,'borg.icns'),Buffer.concat([header,...chunks]));
-    await fs.writeFile(path.join(contents,'Info.plist'),`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.cmower.borg</string><key>CFBundleName</key><string>Borg</string><key>CFBundleExecutable</key><string>borg</string><key>CFBundleIconFile</key><string>borg.icns</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>${version}</string><key>CFBundleVersion</key><string>${version}</string><key>LSUIElement</key><true/></dict></plist>`);
+    await fs.writeFile(path.join(contents,'Info.plist'),`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.cmower.${desktop?'borg-desktop':'borg'}</string><key>CFBundleName</key><string>${appName}</string><key>CFBundleExecutable</key><string>borg</string><key>CFBundleIconFile</key><string>borg.icns</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>${version}</string><key>CFBundleVersion</key><string>${version}</string><key>LSUIElement</key><true/></dict></plist>`);
   } else await fs.writeFile(path.join(payload,'borg'),shell+'exec "$APP/runtime/node" "$APP/launcher.mjs" "$@"\n',{mode:0o755});
   await fs.copyFile(path.join(repo,'packaging','install-unix.mjs'),path.join(bundle,'install.mjs'));
   await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(bundle,'validate-folder.mjs'));
   await fs.copyFile(path.join(repo,'packaging','INSTALL.txt'),path.join(bundle,'READ ME.txt'));
-  await fs.writeFile(path.join(bundle,mac?'Assimilate.command':'assimilate'),shell+`exec "$APP/${mac?'Borg.app/Contents/Resources':'Borg'}/runtime/node" "$APP/install.mjs" "$@"\n`,{mode:0o755});
-  artifact=path.join(output,`Assimilate-${target}.${mac?'zip':'tar.gz'}`);
+  await fs.writeFile(path.join(bundle,mac?'Assimilate.command':'assimilate'),shell+`exec "$APP/${mac?appName+'.app/Contents/Resources':'Borg'}/runtime/node" "$APP/install.mjs" "$@"\n`,{mode:0o755});
+  artifact=path.join(output,`Assimilate-${desktop?'desktop-':''}${target}.${mac?'zip':'tar.gz'}`);
   if(mac)run('ditto',['-c','-k','--sequesterRsrc','--keepParent',bundle,artifact]);
   else run('tar',['-czf',artifact,'-C',bundle,'.']);
 }

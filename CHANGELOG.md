@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0
+
+- Add Borg Desktop for Windows, macOS and Linux, with a dedicated sandboxed window and optional Emacs bindings. Keep the original browser-launching installers and the static browser edition, with additional desktop installers in each release.
+- Give the desktop edition separate installation folders, settings and shortcuts. Both editions use the same document format and can open an existing library.
+- Save pending edits before closing the desktop window; keep it open if saving fails. Require the desktop window to close before upgrading its installed files.
+- Fix Emacs previous/next-line movement across paragraph spacing, wrapped lines and short lines, preserving the desired horizontal position and selection mark. Remove Emacs settings and overrides from browser editions.
+- Make inline timestamps paler while retaining bold text and editable dates.
+
 ## 1.1.0
 
 - Move Document, Agenda, Review and Archive into a fixed, collapsible top bar. Widen the sidebar, reduce document margins, and give pinned documents a collapsible scrolling area while keeping the main list roomy.

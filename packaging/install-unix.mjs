@@ -13,13 +13,14 @@ const input=createInterface({input:process.stdin,output:process.stdout});
 const ask=async(label,fallback)=>yes?fallback:(await input.question(`${label} [${fallback}]: `)).trim()||fallback;
 const value=flag=>options.includes(flag)?options[options.indexOf(flag)+1]:undefined;
 const executable=app=>mac?path.join(app,'Contents','Resources'):app;
-const installRoot=mac?path.join(os.homedir(),'Applications','Borg.app'):path.join(os.homedir(),'.local','share','borg');
-const payload=mac?path.join(source,'Borg.app'):path.join(source,'Borg');
+const payload=mac?path.join(source,await fs.stat(path.join(source,'Borg Desktop.app')).catch(()=>null)?'Borg Desktop.app':'Borg.app'):path.join(source,'Borg');
+const incoming=JSON.parse(await fs.readFile(path.join(executable(payload),'borg-package.json'),'utf8'));
+const appName=incoming.edition==='desktop'?'Borg Desktop':'Borg',slug=incoming.edition==='desktop'?'borg-desktop':'borg';
+const installRoot=mac?path.join(os.homedir(),'Applications',appName+'.app'):path.join(os.homedir(),'.local','share',slug);
 const runtime=path.join(executable(payload),'runtime','node');
 const launcher=path.join(executable(payload),'launcher.mjs');
 try {
-  console.log('\nWelcome aborg!\nBorg runs locally in your browser. Your notes stay separate from the app.\n');
-  const incoming=JSON.parse(await fs.readFile(path.join(executable(payload),'borg-package.json'),'utf8'));
+  console.log(`\nWelcome aborg!\n${appName} keeps your notes separate from the app.\n`);
   const installedPackage=await fs.readFile(path.join(executable(installRoot),'borg-package.json'),'utf8').then(JSON.parse).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
   if(installedPackage) {
     const compare=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;};
@@ -44,11 +45,11 @@ try {
       execFileSync(path.join(installed,'runtime','node'),[path.join(installed,'launcher.mjs'),'--stop'],{stdio:'inherit'});
     } catch(e) {if(e.code!=='ENOENT') throw e; if(await fs.stat(installRoot).catch(()=>null)) throw new Error(`The folder ${installRoot} already exists but is not a Borg installation. Move it before installing.`);}
     await fs.mkdir(path.dirname(installRoot),{recursive:true});
-    await fs.cp(payload,installRoot,{recursive:true});
+    await fs.cp(payload,installRoot,{recursive:true,verbatimSymlinks:true});
     const installedRuntime=path.join(installed,'runtime','node');
     execFileSync(installedRuntime,[path.join(installed,'launcher.mjs'),'--configure',root],{stdio:'inherit'});
     if(mac) {
-      const shortcut=path.join(os.homedir(),'Desktop','Borg.app');
+      const shortcut=path.join(os.homedir(),'Desktop',appName+'.app');
       const old=await fs.lstat(shortcut).catch(()=>null);
       if(desktop) {
         if(old && (!old.isSymbolicLink()||await fs.readlink(shortcut)!==installRoot)) throw new Error(`Borg is installed, but ${shortcut} already exists. It was left unchanged.`);
@@ -57,13 +58,13 @@ try {
     } else {
       // Desktop Exec fields have their own quoting rules (not shell quoting).
       const quote=s=>'"'+s.replace(/[\\"`$]/g,'\\$&').replace(/%/g,'%%')+'"';
-      const text=`[Desktop Entry]\nType=Application\nName=Borg\nComment=Your notes, assimilated locally\nExec=${quote(path.join(installed,'borg'))}\nIcon=${path.join(installed,'borg.png')}\nTerminal=false\nCategories=Office;\n`;
+      const text=`[Desktop Entry]\nType=Application\nName=${appName}\nComment=Your notes, assimilated locally\nExec=${quote(path.join(installed,'borg'))}\nIcon=${path.join(installed,'borg.png')}\nTerminal=false\nCategories=Office;\n`;
       const apps=path.join(process.env.XDG_DATA_HOME||path.join(os.homedir(),'.local','share'),'applications');
       await fs.mkdir(apps,{recursive:true});
-      await fs.writeFile(path.join(apps,'borg.desktop'),text,{mode:0o755});
-      await fs.writeFile(path.join(apps,'borg-stop.desktop'),text.replace('Name=Borg','Name=Stop Borg').replace(/\nExec=([^\n]+)/,'\nExec=$1 --stop'),{mode:0o755});
+      await fs.writeFile(path.join(apps,slug+'.desktop'),text,{mode:0o755});
+      await fs.writeFile(path.join(apps,slug+'-stop.desktop'),text.replace('Name='+appName,'Name=Stop '+appName).replace(/\nExec=([^\n]+)/,'\nExec=$1 --stop'),{mode:0o755});
       let dir;try{dir=execFileSync('xdg-user-dir',['DESKTOP'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();}catch{dir=path.join(os.homedir(),'Desktop');}
-      const shortcut=path.join(dir,'borg.desktop'),old=await fs.readFile(shortcut,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+      const shortcut=path.join(dir,slug+'.desktop'),old=await fs.readFile(shortcut,'utf8').catch(e=>{if(e.code==='ENOENT')return null;throw e;});
       if(old && !old.includes(`Exec=${quote(path.join(installed,'borg'))}\n`)) throw new Error(`Borg is installed, but ${shortcut} belongs to another app. It was left unchanged.`);
       if(desktop) {await fs.mkdir(dir,{recursive:true});await fs.writeFile(shortcut,text,{mode:0o755});}
       else if(old) await fs.unlink(shortcut);

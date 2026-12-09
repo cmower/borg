@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Installer = (Join-Path $PSScriptRoot '..\release\Assimilate.exe'))
+param([string]$Installer = (Join-Path $PSScriptRoot '..\release\Assimilate.exe'),[string]$AppName = 'Borg')
 $ErrorActionPreference = 'Stop'
 # Run only on disposable CI hosts: the test exercises the real Start menu and registry entries.
 if ($env:CI -ne 'true') { throw 'Run this installation test on a disposable CI host.' }
@@ -9,7 +9,7 @@ $dataFolder = Join-Path $scratch 'My notes'
 $env:BORG_SETTINGS_DIR = Join-Path $scratch 'settings'
 New-Item -ItemType Directory -Force $dataFolder | Out-Null
 [IO.File]::WriteAllText((Join-Path $dataFolder 'keep.txt'), 'Preserve existing files')
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Borg.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) ($AppName + '.lnk')
 function Run-Setup([string]$extra) {
     $arguments = '/S ' + $extra + ' /D=' + $appFolder
     $process = Start-Process -FilePath $Installer -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
@@ -28,7 +28,7 @@ if (Test-Path -LiteralPath $desktop) { throw 'Desktop shortcut choice was not ap
 $settings = Get-Content (Join-Path $env:BORG_SETTINGS_DIR 'settings.json') -Raw | ConvertFrom-Json
 if ($settings.root -ne $dataFolder) { throw 'Upgrade forgot the document folder.' }
 if ([IO.File]::ReadAllText((Join-Path $dataFolder 'keep.txt')) -ne 'Preserve existing files') { throw 'Upgrade altered user files.' }
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Borg'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\' + $AppName
 $installedVersion = (Get-ItemProperty -LiteralPath $key).DisplayVersion
 Set-ItemProperty -LiteralPath $key -Name DisplayVersion -Value '99.0.0'
 try {

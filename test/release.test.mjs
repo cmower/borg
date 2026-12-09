@@ -14,10 +14,10 @@ test('release notes include unreleased versions and the correct platform downloa
   assert.throws(()=>releaseNotes(log,'0.4.0'));
   assert.ok(compareVersions('0.10.0','0.9.9')>0);assert.ok(compareVersions('1.0.0','0.99.0')>0);assert.throws(()=>compareVersions('v1','1.0.0'));
 });
-test('release publication requires all five installers, the browser archive and matching checksums',async t=>{
+test('release publication requires both installer editions, the browser archive and matching checksums',async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'borg-release-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
   await assert.rejects(()=>verifyAssets(dir));
   for(const name of releaseAssets){await fs.writeFile(path.join(dir,name),name);await fs.writeFile(path.join(dir,name+'.sha256'),createHash('sha256').update(name).digest('hex')+'  '+name+'\n');}
-  assert.equal((await verifyAssets(dir)).length,12);
+  assert.equal((await verifyAssets(dir)).length,releaseAssets.length*2);
   await fs.writeFile(path.join(dir,releaseAssets[0]),'changed');await assert.rejects(()=>verifyAssets(dir),/Checksum mismatch/);
 });
