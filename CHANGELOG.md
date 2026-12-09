@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+- Move Document, Agenda, Review and Archive into a fixed, collapsible top bar. Widen the sidebar, reduce document margins, and give pinned documents a collapsible scrolling area while keeping the main list roomy.
+- Add local library settings for colour presets, custom accent/page/sidebar colours, text size, sidebar and document width, compact lists, and optional common Emacs bindings. Settings travel with library ZIP backups.
+- Add linkable date headings at the start of ordinary paragraphs and subtle inline dates within text. The timestamp picker can choose either style explicitly; both dates remain editable and support undo.
+- Add reversible image cropping with draggable corners and precise edge controls, optional borders with width/colour controls, and rounded corners. Preserve originals and show the result in documents, reference previews, archives and PDFs.
+- Open Find anything with Ctrl/Cmd+F; Ctrl/Cmd+Shift+F also works while Emacs forward-character is enabled in the editor.
+
+
 ## 1.0.0
 
 - Add a browser edition alongside the existing desktop installers. A static HTTPS site can open a selected local folder in desktop Chrome or Edge; no Borg server, account, or note uploads are needed.

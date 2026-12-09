@@ -1,3 +1,4 @@
+import {StyledImage} from './image-style';
 import {assetURL,appBase} from './client.mjs';
 import {hostedHref} from './link-paths.mjs';
 import {CompletionStamp} from './completion-stamp';
@@ -26,10 +27,11 @@ export function RichBody({ node, refs, documentId }) {
     }
     return text;
   },node.text);
+  if(node.type==='dateHeading')return <time id={'reference-'+attrs.referenceId} className="note-date-heading">{timestampLabel(attrs.value)}</time>;
   if(node.type==='timestamp')return <time className="note-timestamp">{timestampLabel(attrs.value)}</time>;
   if(node.type==='taskList')return <ul className="checklist" data-type="taskList">{children}</ul>;
   if(node.type==='taskItem')return <li data-type="taskItem" data-checked={!!attrs.checked}><span className="printed-checkbox" aria-label={attrs.checked?'Checked':attrs.partial?'Partly checked':'Unchecked'}>{attrs.checked?'☑':attrs.partial?'◩':'☐'}</span><div>{children}</div></li>;
-  if(node.type==='image')return <figure id={'reference-'+attrs.referenceId} className={'print-figure align-'+(attrs.align||'left')} style={{width:attrs.width||480}}><img src={assetURL(attrs.src)} alt={attrs.caption||attrs.alt||''}/>{attrs.caption?.trim()&&<figcaption>Figure {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
+  if(node.type==='image')return <figure id={'reference-'+attrs.referenceId} className={'print-figure align-'+(attrs.align||'left')} style={{width:attrs.width||480}}><StyledImage attrs={attrs} alt={attrs.caption||attrs.alt||''}/>{attrs.caption?.trim()&&<figcaption>Figure {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
   if(node.type==='inlineEquation')return <span id={'reference-'+attrs.referenceId} className="print-inline-equation"><MathPreview latex={attrs.latex} display={false}/></span>;
   if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div></figure>;
   if(node.type==='table')return <figure id={'reference-'+attrs.referenceId} className="print-table"><table><tbody>{children}</tbody></table><figcaption>Table {refs[attrs.referenceId]?.number}{attrs.caption?': '+attrs.caption:''}</figcaption></figure>;

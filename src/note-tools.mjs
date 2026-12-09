@@ -1,4 +1,6 @@
 import {Node,mergeAttributes} from '@tiptap/react';
+import {TextSelection} from '@tiptap/pm/state';
+import {Fragment} from '@tiptap/pm/model';
 import {closeHistory} from '@tiptap/pm/history';
 import {typedListRule} from './list-input.mjs';
 import {todayTimestamp,timestampLabel,validTimestamp} from '../lib/note-tools.mjs';
@@ -7,25 +9,52 @@ export const Timestamp=Node.create({
   name:'timestamp',group:'inline',inline:true,atom:true,
   addOptions(){return {onEdit:null};},
   addAttributes(){return {value:{default:'',parseHTML:el=>el.getAttribute('data-timestamp')}};},
-  parseHTML(){return [{tag:'time[data-timestamp]',getAttrs:el=>validTimestamp(el.getAttribute('data-timestamp'))?{}:false}];},
-  renderHTML({node}){return ['time',{'data-timestamp':node.attrs.value,datetime:node.attrs.value.replace(' ','T'),class:'note-timestamp'},timestampLabel(node.attrs.value)];},
+  parseHTML(){return [{tag:'time[data-timestamp]:not([data-date-heading])',getAttrs:el=>validTimestamp(el.getAttribute('data-timestamp'))?{}:false}];},
+  renderHTML({node,HTMLAttributes}){return ['time',{...HTMLAttributes,'data-timestamp':node.attrs.value,datetime:node.attrs.value.replace(' ','T'),class:'note-timestamp'},timestampLabel(node.attrs.value)];},
   renderText({node}){return timestampLabel(node.attrs.value);},
   addCommands(){return {
-    insertTimestamp:(value=todayTimestamp())=>({commands})=>validTimestamp(value)&&commands.insertContent([{type:'timestamp',attrs:{value}},{type:'text',text:' '}]),
+    insertTimestamp:(value=todayTimestamp(),mode='auto')=>({commands,state,tr,dispatch})=>{
+      if(!validTimestamp(value))return false;
+      const heading=mode==='heading'||(mode==='auto'&&state?.selection.empty&&state.selection.$from.parent.type.name==='paragraph'&&state.selection.$from.parentOffset===0&&state.selection.$from.depth===1);
+      if(heading&&state?.selection.$from.parent.type.name==='paragraph'&&state.selection.empty&&state.schema.nodes.dateHeading)return !!insertDateHeading(dispatch?tr:state.tr,value);
+      return commands.insertContent([{type:'timestamp',attrs:{value}},{type:'text',text:' '}]);
+    },
     updateTimestampAt:(pos,value,expected)=>({tr,dispatch})=>{
       if(!validTimestamp(value)||!Number.isInteger(pos)||pos<0||pos>=tr.doc.content.size)return false;
-      const node=tr.doc.nodeAt(pos);if(node?.type.name!==this.name||(expected!==undefined&&node.attrs.value!==expected))return false;
+      const node=tr.doc.nodeAt(pos);if(!['timestamp','dateHeading'].includes(node?.type.name)||(expected!==undefined&&node.attrs.value!==expected))return false;
       if(dispatch)closeHistory(tr).setNodeMarkup(pos,undefined,{...node.attrs,value});return true;
     },
   };},
   addKeyboardShortcuts(){return {'Mod-;':()=>this.editor.commands.insertTimestamp()};},
   addNodeView(){const onEdit=this.options.onEdit;return ({node,editor,getPos})=>{
-    let current=node;const dom=document.createElement('time');dom.className='note-timestamp';dom.contentEditable='false';
-    function sync(){dom.textContent=timestampLabel(current.attrs.value);dom.dataset.timestamp=current.attrs.value;dom.dateTime=current.attrs.value.replace(' ','T');if(editor.isEditable&&onEdit){dom.setAttribute('role','button');dom.tabIndex=0;dom.title='Edit timestamp';dom.setAttribute('aria-label','Edit timestamp: '+timestampLabel(current.attrs.value));}}
+    let current=node;const kind=node.type.name;const dom=document.createElement('time');dom.className=kind==='dateHeading'?'note-date-heading':'note-timestamp';dom.contentEditable='false';
+    function sync(){if(current.attrs.referenceId)dom.id='reference-'+current.attrs.referenceId;dom.textContent=timestampLabel(current.attrs.value);dom.dataset.timestamp=current.attrs.value;dom.dateTime=current.attrs.value.replace(' ','T');if(editor.isEditable&&onEdit){dom.setAttribute('role','button');dom.tabIndex=0;dom.title='Edit timestamp';dom.setAttribute('aria-label','Edit timestamp: '+timestampLabel(current.attrs.value));}}
     function edit(event){const pos=getPos();if(!editor.isEditable||!onEdit||typeof pos!=='number')return;event.preventDefault();event.stopPropagation();editor.view.focus();editor.commands.setNodeSelection(pos);onEdit({editor,pos,anchor:dom});}
     sync();dom.addEventListener('mousedown',event=>event.preventDefault());dom.addEventListener('click',edit);dom.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' ')edit(event);});
-    return {dom,update(next){if(next.type.name!=='timestamp')return false;current=next;sync();return true;},selectNode(){dom.classList.add('ProseMirror-selectednode');},deselectNode(){dom.classList.remove('ProseMirror-selectednode');},stopEvent:event=>['mousedown','click'].includes(event.type)||(event.type==='keydown'&&(event.key==='Enter'||event.key===' ')),ignoreMutation:()=>true};
+    return {dom,update(next){if(next.type.name!==kind)return false;current=next;sync();return true;},selectNode(){dom.classList.add('ProseMirror-selectednode');},deselectNode(){dom.classList.remove('ProseMirror-selectednode');},stopEvent:event=>['mousedown','click'].includes(event.type)||(event.type==='keydown'&&(event.key==='Enter'||event.key===' ')),ignoreMutation:()=>true};
   };},
+});
+
+export function insertDateHeading(tr,value){
+  const {$from}=tr.selection,paragraph=$from.parent,start=$from.before(),offset=$from.parentOffset,parts=[];
+  if(offset)parts.push(paragraph.copy(paragraph.content.cut(0,offset)));
+  parts.push(tr.doc.type.schema.nodes.dateHeading.create({value,referenceId:crypto.randomUUID()}));
+  parts.push(paragraph.copy(paragraph.content.cut(offset)));
+  const parent=$from.node(-1),index=$from.index(-1);
+  if(!parent.canReplace(index,index+1,Fragment.fromArray(parts))){
+    if(offset)return null;
+    parts.unshift(paragraph.copy(Fragment.empty));
+    if(!parent.canReplace(index,index+1,Fragment.fromArray(parts)))return null;
+  }
+  tr.replaceWith(start,start+paragraph.nodeSize,parts);
+  const pos=start+parts.slice(0,-1).reduce((sum,node)=>sum+node.nodeSize,0)+1;
+  tr.setSelection(TextSelection.create(tr.doc,pos));return closeHistory(tr);
+}
+export const DateHeading=Timestamp.extend({
+  name:'dateHeading',group:'block',inline:false,
+  addCommands(){return {};},addKeyboardShortcuts(){return {};},
+  parseHTML(){return [{tag:'time[data-date-heading]',getAttrs:el=>validTimestamp(el.getAttribute('data-timestamp'))?{}:false}];},
+  renderHTML({node,HTMLAttributes}){return ['time',{...HTMLAttributes,'data-date-heading':'','data-timestamp':node.attrs.value,datetime:node.attrs.value.replace(' ','T'),class:'note-date-heading'},timestampLabel(node.attrs.value)];}
 });
 
 export const TaskList=Node.create({

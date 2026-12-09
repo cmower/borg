@@ -4,7 +4,7 @@ import {ChevronRight,ChevronDown,Folder,FolderOpen,FolderPlus,Pencil,Pin,Trash2,
 import {folderChoices,libraryTree} from '../lib/folders.mjs';
 
 export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,showMenu,dropTarget,busy}) {
-  const [collapsed,setCollapsed]=useState(new Set());
+  const [collapsed,setCollapsed]=useState(new Set()),[pinsFolded,setPinsFolded]=useState(false);
   useEffect(()=>{try{setCollapsed(new Set(JSON.parse(preferences.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
   function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{preferences.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
   const pinned=documents.filter(d=>d.pinned),root=libraryTree(documents.filter(d=>!d.pinned),workspace);
@@ -17,7 +17,7 @@ export function FolderLibrary({documents,workspace,storageKey,renderFile,createF
     {open&&<div className="folder-children">{folder.folders.map(branch)}{folder.documents.map(file=>renderFile(file))}{!folder.folders.length&&!folder.documents.length&&<span className="folder-empty">Drop documents here</span>}</div>}
   </div>;}
   return <>
-    {pinned.length>0&&<div className="pinned-files"><div className="file-group-label"><Pin size={12}/>Pinned</div><div className="pinned-list">{pinned.map(file=>renderFile(file,'pin-'))}</div></div>}
+    {pinned.length>0&&<div className="pinned-files"><button className="file-group-label pin-toggle" aria-expanded={!pinsFolded} onClick={()=>setPinsFolded(v=>!v)}>{pinsFolded?<ChevronRight size={12}/>:<ChevronDown size={12}/>}<Pin size={12}/>Pinned ({pinned.length})</button>{!pinsFolded&&<div className="pinned-list">{pinned.map(file=>renderFile(file,'pin-'))}</div>}</div>}
     <div className="file-list">
     {(root.folders.length>0||pinned.length>0)&&<div data-folder-id="" className={'file-group-label root-folder-drop '+(dropTarget?.folderId===''?'folder-drop':'')}>All documents</div>}
     {root.folders.map(branch)}{root.documents.filter(d=>!d.pinned).map(file=>renderFile(file))}

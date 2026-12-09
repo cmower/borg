@@ -36,7 +36,7 @@ export function LinkTargetPicker({documents,workspace,loadDocument,documentId,ta
   function toggle(key,id){if(term)setSearchClosed(old=>{const next=new Set(old);next.has(key)?next.delete(key):next.add(key);return next;});else setExpanded(old=>{const next=new Set(old);next.has(key)?next.delete(key):next.add(key);return next;});if(id)ensure(id);}
   function arrow(key,label,id){return <button type="button" className="link-branch-toggle" aria-label={(isOpen(key)?'Collapse ':'Expand ')+label} aria-expanded={isOpen(key)} onClick={()=>toggle(key,id)}>{isOpen(key)?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>;}
   function refs(items,file){return items.map(item=>{
-    const key=file.id+'#'+(item.targetId||item.sectionId),hasChildren=item.children.length>0,Icon={Section:Hash,Figure:Image,Table:Table2,Equation:Sigma}[item.kind];
+    const key=file.id+'#'+(item.targetId||item.sectionId),hasChildren=item.children.length>0,Icon={Section:Hash,Figure:Image,Table:Table2,Equation:Sigma,Date:Hash}[item.kind];
     return <li key={key}><div className="link-target-row">{hasChildren?arrow(key,'section '+item.label):<span className="link-branch-spacer"/>}<button type="button" className="link-target-choice" aria-pressed={documentId===file.id&&target===(item.targetId||item.sectionId)} title={item.label} onClick={()=>choose(file.id,item.targetId||item.sectionId)}><Icon size={14}/><span>{item.label}</span></button></div>{hasChildren&&isOpen(key)&&<ul>{refs(item.children,file)}</ul>}</li>;
   });}
   function doc(file,inheritedMatch=false){

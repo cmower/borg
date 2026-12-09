@@ -1,3 +1,4 @@
+import {StyledImage} from './image-style';
 import {assetURL} from './client.mjs';
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
@@ -49,7 +50,7 @@ export function LinkPreview({loadDocument,onNavigate}) {
     <div className="link-preview-kind">{internal?<FileText size={14}/>:<Globe size={14}/>} {internal?preview?.kind||'Borg document':isMail?'Email':'Website'}</div>
     {internal?<>{error?<p className="dialog-error" role="status">{error}</p>:!preview?<p role="status">Loading preview…</p>:<>
       <strong>{preview.title}</strong>{preview.trail&&<div className="link-preview-trail">{preview.trail}</div>}{preview.subtitle&&preview.subtitle!==preview.trail&&<div className="link-preview-subtitle">{preview.subtitle}</div>}
-      {preview.image&&<img className="link-preview-image" src={assetURL(preview.image)} alt={preview.text}/>}
+      {preview.image&&<StyledImage className="link-preview-image" attrs={preview.imageAttrs||{src:preview.image}} alt={preview.text}/>}
       {preview.latex!==undefined&&<div className="link-preview-math"><MathPreview latex={preview.latex} display={!preview.inline}/></div>}
       {preview.table&&<table className="link-preview-table"><tbody>{preview.table.map((row,i)=><tr key={i}>{row.map((cell,j)=><td key={j}>{cell}</td>)}</tr>)}</tbody></table>}
       {preview.text&&<p>{preview.text}</p>}{preview.sections?.length>0&&<ul>{preview.sections.map((title,i)=><li key={i}>{title}</li>)}</ul>}

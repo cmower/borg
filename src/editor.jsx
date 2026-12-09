@@ -1,10 +1,13 @@
+import {StyledImage,CropDialog} from './image-style';
+import {SettingsContext} from './settings';
+import {EmacsKeys} from './emacs.mjs';
 import {assetURL,appBase} from './client.mjs';
 import {BorgLink} from './link-paths.mjs';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useEditor, EditorContent, NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
-import {TaskList,TaskItem,Timestamp} from './note-tools.mjs';
+import {TaskList,TaskItem,Timestamp,DateHeading} from './note-tools.mjs';
 import {TimestampPicker} from './timestamp-picker';
 import {BorgBulletList} from './list-input.mjs';
 import {ListDeleteBoundary} from './list-delete.mjs';
@@ -29,6 +32,7 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }) {
   const position=getPos();let preceding=0;
   editor.state.doc.descendants((item,pos)=>{if(pos<position&&item.type.name==='image'&&typeof item.attrs.caption==='string'&&item.attrs.caption.trim())preceding++;});
   const figureNumber=references[node.attrs.referenceId]?.number || offset+preceding+1;
+  const [cropping,setCropping]=useState(false);
   const [width, setWidth] = useState(null); const frame = useRef(); const cleanup = useRef(null);
   useEffect(() => () => cleanup.current?.(), []);
   function start(event, corner) {
@@ -43,18 +47,20 @@ function ImageView({ node, updateAttributes, selected, editor, getPos }) {
   }
   return <NodeViewWrapper id={'reference-'+node.attrs.referenceId} className={'image-node align-' + (node.attrs.align || 'left') + ' ' + (selected ? 'selected' : '')}>
     <figure className="image-figure" style={{width:width||node.attrs.width||480}} contentEditable={false}><span className="image-frame" ref={frame} style={{ width: width || node.attrs.width || 480 }} contentEditable={false}>
-      <img src={assetURL(node.attrs.src)} alt={caption || node.attrs.alt || ''} draggable="false"/>
+      <StyledImage attrs={node.attrs} alt={caption||node.attrs.alt||''}/>
       {['nw','ne','sw','se'].map(c => <button key={c} type="button" className={'resize-handle ' + c} aria-label={`Resize image ${c} corner`} onPointerDown={e => start(e,c)}/>)}
     </span>{caption&&<figcaption className="image-caption">Figure {figureNumber}: {caption}</figcaption>}</figure>
-    {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label className="caption-control">Caption <input aria-label="Image caption" placeholder="Optional caption" maxLength={2000} value={node.attrs.caption || ''} onChange={e => updateAttributes({ caption: e.target.value })}/></label></span>}
+    {selected && <span className="image-controls" contentEditable={false}><label>Width <input aria-label="Image width" type="number" min="64" max="1600" value={node.attrs.width || 480} onChange={e => updateAttributes({ width: Math.max(64, Math.min(1600, Number(e.target.value))) })}/></label><label className="caption-control">Caption <input aria-label="Image caption" placeholder="Optional caption" maxLength={2000} value={node.attrs.caption || ''} onChange={e => updateAttributes({ caption: e.target.value })}/></label><label>Border <input aria-label="Image border width" type="number" min="0" max="20" value={node.attrs.borderWidth||0} onChange={e=>updateAttributes({borderWidth:Math.max(0,Math.min(20,+e.target.value))})}/>px</label><input aria-label="Image border colour" type="color" value={node.attrs.borderColor||'#718398'} onChange={e=>updateAttributes({borderColor:e.target.value})}/><label>Corners <input aria-label="Image corner radius" type="number" min="0" max="150" value={node.attrs.cornerRadius||0} onChange={e=>updateAttributes({cornerRadius:Math.max(0,Math.min(150,+e.target.value))})}/>px</label><button onClick={()=>setCropping(true)}>Crop…</button>{node.attrs.crop&&<button onClick={()=>updateAttributes({crop:null})}>Reset crop</button>}</span>}
+    {cropping&&<CropDialog attrs={node.attrs} close={()=>setCropping(false)} save={crop=>updateAttributes({crop})}/>}
   </NodeViewWrapper>;
 }
 const ResizableImage = Image.extend({
-  addAttributes() { return { ...this.parent?.(), width: { default: 480 }, align: { default: 'left', parseHTML: element=>element.getAttribute('data-align')||'left', renderHTML: attributes=>({'data-align':attributes.align}) }, caption: { default: '', parseHTML: element=>element.getAttribute('data-caption')||'', renderHTML: attributes=>attributes.caption?{'data-caption':attributes.caption}:{} } }; },
+  addAttributes() { return { ...this.parent?.(), ...Object.fromEntries(Object.entries({borderWidth:0,borderColor:'#718398',cornerRadius:0,crop:null}).map(([key,value])=>[key,{default:value,parseHTML:el=>{try{return JSON.parse(el.getAttribute('data-'+key))??value;}catch{return value;}},renderHTML:attrs=>({['data-'+key]:JSON.stringify(attrs[key])})}])), width: { default: 480 }, align: { default: 'left', parseHTML: element=>element.getAttribute('data-align')||'left', renderHTML: attributes=>({'data-align':attributes.align}) }, caption: { default: '', parseHTML: element=>element.getAttribute('data-caption')||'', renderHTML: attributes=>attributes.caption?{'data-caption':attributes.caption}:{} } }; },
   addNodeView() { return ReactNodeViewRenderer(ImageView); },
 });
 
 export function RichEditor({ section, onChange, onActive, upload, onError, figureOffset=0, onNavigate }) {
+  const settings=useContext(SettingsContext);
   const latest = useRef({ onChange, onActive, upload, onError, onNavigate }); latest.current = { onChange, onActive, upload, onError, onNavigate };
   const [timestampPicker,setTimestampPicker]=useState(null);
   async function insertFiles(editor, files) {
@@ -64,7 +70,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     }
   }
   const editor = useEditor({
-    extensions: [StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker})],
+    extensions: [EmacsKeys, StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker}),DateHeading.configure({onEdit:setTimestampPicker})],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
@@ -90,6 +96,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     onUpdate: ({ editor }) => latest.current.onChange(editor.getJSON()),
     onFocus: ({ editor }) => latest.current.onActive(editor),
   }, [section.id]);
+  useEffect(()=>{if(editor)editor.storage.emacsKeys.enabled=!!settings.emacs;},[editor,settings.emacs]);
   useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
   return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/>{timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}</FigureOffsetContext.Provider>;
 }
@@ -107,7 +114,7 @@ export function Toolbar({ editor, upload, onError, documents=[], workspace={}, l
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
     {[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
     {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
-    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}<button aria-label="Insert timestamp (Ctrl+;)" title="Choose a timestamp; Ctrl+; inserts today" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setTimestampPicker({editor,anchor:e.currentTarget,pos:editor.state.selection.node?.type.name==='timestamp'?editor.state.selection.from:undefined})}><CalendarPlus size={18}/></button>{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
+    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}<button aria-label="Insert timestamp (Ctrl+;)" title="Choose a timestamp; Ctrl+; inserts today" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setTimestampPicker({editor,anchor:e.currentTarget,pos:['timestamp','dateHeading'].includes(editor.state.selection.node?.type.name)?editor.state.selection.from:undefined})}><CalendarPlus size={18}/></button>{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
     <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
     <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>

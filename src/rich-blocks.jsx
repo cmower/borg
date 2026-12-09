@@ -14,7 +14,7 @@ import { inlineMathMatches, inlineMathAtEnd } from '../lib/inline-math.mjs';
 export const ReferenceContext = createContext({});
 export const ReferenceAnchors = Extension.create({
   name: 'referenceAnchors',
-  addGlobalAttributes() { return [{ types: ['image','table','equation','inlineEquation'], attributes: { referenceId: {
+  addGlobalAttributes() { return [{ types: ['image','table','equation','inlineEquation','dateHeading'], attributes: { referenceId: {
     default: null, parseHTML: () => null,
     renderHTML: attrs => attrs.referenceId ? { id: 'reference-' + attrs.referenceId, 'data-reference-id': attrs.referenceId } : {},
   } } }]; },
@@ -22,7 +22,7 @@ export const ReferenceAnchors = Extension.create({
     if (!transactions.some(t => t.docChanged)) return null;
     const seen = new Set(), tr = state.tr;
     state.doc.descendants((node, pos) => {
-      if (!['image','table','equation','inlineEquation'].includes(node.type.name)) return;
+      if (!['image','table','equation','inlineEquation','dateHeading'].includes(node.type.name)) return;
       let id = node.attrs.referenceId;
       if (!id || seen.has(id)) { id = crypto.randomUUID(); tr.setNodeMarkup(pos, undefined, { ...node.attrs, referenceId: id }); }
       seen.add(id);
