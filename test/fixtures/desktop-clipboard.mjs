@@ -39,7 +39,13 @@ app.whenReady().then(async()=>{
   wc.session.setPermissionCheckHandler((_wc,permission)=>permission==='clipboard-sanitized-write');
   ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
   Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'editMenu'}]):null);
-  const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{wc.sendInputEvent({type:'keyDown',keyCode,modifiers});wc.sendInputEvent({type:'keyUp',keyCode,modifiers});await pause(80);};
+  const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{
+    // macOS dispatches Cmd+C/X/V through native Edit-menu roles. Synthetic
+    // renderer events do not invoke NSMenu accelerators; exercise those same
+    // standard edit commands here, and physical Ctrl shortcuts on Windows/Linux.
+    const edit={C:'copy',X:'cut',V:'paste'}[keyCode];
+    if(process.platform==='darwin'&&modifiers.includes('meta')&&edit){wc[edit]();await pause(80);return;}
+    wc.sendInputEvent({type:'keyDown',keyCode,modifiers});wc.sendInputEvent({type:'keyUp',keyCode,modifiers});await pause(80);};
   const focusEnd=()=>js(`(()=>{const node=document.querySelector('.tiptap');node.focus();const range=document.createRange();range.selectNodeContents(node);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()`);
   for(const emacs of [false,true]){
     stage='opening the editor with navigation '+(emacs?'enabled':'disabled');
@@ -53,7 +59,9 @@ app.whenReady().then(async()=>{
     await key('V');
     await until(()=>js(`document.querySelector('.tiptap strong')?.textContent==='Clipboard heading'&&document.querySelector('.tiptap li')?.textContent==='Example list'`),'Native paste lost text or formatting');
     if(emacs){
-      stage='checking navigation and selection';await focusEnd();await key('A',['control']);await key('Space',['control']);await key('F',['control']);
+      stage='checking navigation and selection';
+      // Paste may add a trailing empty paragraph. Exercise navigation in text.
+      await js(`(()=>{const editor=document.querySelector('.tiptap');editor.focus();const text=editor.querySelector('strong').firstChild;getSelection().collapse(text,text.length);})()`);await key('A',['control']);await key('Space',['control']);await key('F',['control']);
       assert.equal(await js('getSelection().toString().length'),1,'Ctrl+Space and Ctrl+F select text');await key('G',['control']);
     }
     stage='copying and cutting through the standard shortcuts';
