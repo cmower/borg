@@ -48,6 +48,9 @@ app.whenReady().then(async()=>{
   ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
   Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'editMenu'}]):null);
   const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{
+    // DOM focus/selection and ProseMirror updates precede Chromium's input
+    // state. Wait for a painted frame before sending a real shortcut.
+    await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
     if(process.platform==='linux'){
       // Exercise X11's native shortcut path on the isolated virtual desktop.
       // Electron's synthetic renderer events can disappear without a DOM event.
@@ -71,11 +74,12 @@ app.whenReady().then(async()=>{
     // Reusing a window across about:blank can leave Linux input on the old frame.
     window?.destroy();
     window=new BrowserWindow({width:1280,height:900,show:false,webPreferences:{preload:path.join(payload,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+    const painted=new Promise(resolve=>window.once('ready-to-show',resolve));
     wc=window.webContents;
     wc.session.setPermissionRequestHandler((_wc,permission,callback)=>callback(permission==='clipboard-sanitized-write'));
     wc.session.setPermissionCheckHandler((_wc,permission)=>permission==='clipboard-sanitized-write');
     wc.on('before-input-event',(_event,input)=>nativeEvents.push({type:input.type,key:input.key,control:input.control}));
-    await window.loadURL(base+'#document='+encodeURIComponent(doc.id));window.show();window.focus();wc.focus();
+    await window.loadURL(base+'#document='+encodeURIComponent(doc.id));await painted;window.show();window.focus();wc.focus();
     await until(()=>js(`!!document.querySelector('.tiptap[contenteditable="true"]')`),'Editor did not load');
     window.focus();wc.focus();
     await until(()=>js('document.hasFocus()'),'The editor window did not gain focus');
