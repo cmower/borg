@@ -97,3 +97,11 @@ test('browser filesystem rejects paths outside the selected directory and exclus
   await assert.rejects(adapter.writeFile('/library/test','overwrite',{flag:'wx'}),e=>e.code==='EEXIST');
   assert.equal(await adapter.readFile('/library/test','utf8'),'original');
 });
+
+test('browser cancellation persists a separate date and shares closed task data with desktop',async t=>{
+  const {api,root}=await library(t),desktop=new Store(root),created=await api('/api/documents','POST',{title:'Cancelled in browser'});
+  created.document.sections[0].status='TODO';const saved=await api('/api/document/'+created.id,'PUT',{document:created.document,revision:created.revision});
+  const result=await api('/api/tasks/batch','POST',{groups:[{id:created.id,revision:saved.revision,sectionIds:[created.document.sections[0].id]}],status:'CANCELLED'});
+  assert.equal(result.errors.length,0);const task=(await api('/api/documents')).documents.find(d=>d.id===created.id).tasks[0];assert.equal(task.status,'CANCELLED');assert.match(task.cancelledOn,/^\d{4}-\d{2}-\d{2}$/);assert.equal(task.completedOn,undefined);
+  assert.equal((await desktop.read(created.id)).document.sections[0].cancelledOn,task.cancelledOn);
+});

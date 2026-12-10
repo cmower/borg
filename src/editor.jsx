@@ -11,7 +11,7 @@ import {TaskList,TaskItem,Timestamp,DateHeading} from './note-tools.mjs';
 import {TimestampPicker} from './timestamp-picker';
 import {BorgBulletList} from './list-input.mjs';
 import {ListDeleteBoundary} from './list-delete.mjs';
-import {copyRichSelection} from './clipboard.mjs';
+import {copyRichSelection,desktopClipboardImage,pastedImageFiles} from './clipboard.mjs';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
@@ -69,8 +69,14 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
       catch (e) { latest.current.onError(e.message); }
     }
   }
+  async function pasteDesktopImage() {
+    const file=await desktopClipboardImage();
+    if(!file)return false;
+    if(!editor.isDestroyed)await insertFiles(editor,[file]);
+    return true;
+  }
   const editor = useEditor({
-    extensions: [EmacsKeys.configure({onClipboardError:message=>latest.current.onError(message)}), StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker}),DateHeading.configure({onEdit:setTimestampPicker})],
+    extensions: [EmacsKeys.configure({onClipboardError:message=>latest.current.onError(message),pasteImage:desktopMode?pasteDesktopImage:null}), StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker}),DateHeading.configure({onEdit:setTimestampPicker})],
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
@@ -80,8 +86,13 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
         if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;
       },
       handlePaste(view, event) {
-        const files = [...(event.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-        if (files.length) { event.preventDefault(); insertFiles(editor, files); return true; } return false;
+        const files = pastedImageFiles(event.clipboardData);
+        if (files.length) { event.preventDefault(); insertFiles(editor, files); return true; }
+        // Some desktop clipboard providers expose a bitmap without a browser File.
+        if(desktopMode&&!event.clipboardData?.getData('text/html')&&!event.clipboardData?.getData('text/plain')){
+          event.preventDefault();pasteDesktopImage().catch(error=>latest.current.onError(error.message));return true;
+        }
+        return false;
       },
       handleDrop(view, event) {
         const files = [...(event.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));

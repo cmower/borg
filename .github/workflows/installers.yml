@@ -50,6 +50,10 @@ jobs:
         env:
           BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
         run: node scripts/smoke-package.mjs
+      - name: Test native desktop clipboard
+        env:
+          BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
+        run: node scripts/smoke-desktop-clipboard.mjs
       - name: Test Windows desktop installation and upgrade
         if: runner.os == 'Windows'
         shell: pwsh

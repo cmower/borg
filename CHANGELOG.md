@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0
+
+- Add CANCELLED alongside TODO and DONE, with an editable cancellation date. Closed agenda tasks include both outcomes, and cancelled tasks are excluded from open counts and overdue alerts. Convert existing NEXT and WAITING tasks to TODO without losing their content.
+- Report cancellations separately from completions, including cancellation dates, task lists, and tag/priority summaries. Cancelling a repeating task keeps it closed and retains its earlier completion history. Preserve CANCELLED/CANCELED and CLOSED dates during Org import.
+- Make TODO badges warm amber and lightly tint task headers and outline entries by status: amber for TODO, green for DONE, and muted violet for CANCELLED.
+- Add a compact agenda day timeline, weekend shading, daily task counts, a today marker and relative deadline labels. Keep longer ranges bounded instead of adding empty task rows.
+- Fix the desktop clipboard bridge for the bundled Electron API. Support screenshot paste in Emacs mode with Ctrl+V, retaining page-down behaviour for a text clipboard; accept desktop image clipboard items and preserve rich system clipboard copies. Check native text, HTML and image clipboard transfers on every release platform.
+
 ## 2.0.1
 
 - Add Emacs undo with Ctrl+/, Ctrl+_ and Ctrl+X then U; support redo with Ctrl+Shift+/ or Ctrl+G followed by undo. Ctrl+V and Alt+V page down/up in Emacs mode, while Ctrl+Y yanks copied text.

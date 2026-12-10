@@ -72,7 +72,12 @@ export function emacsAction(state,action,storage,dispatch,view){
     return true;
   }
   if(storage.historyActive)storage.historyInterrupted=true;
-  if(action==='page-down'||action==='page-up'){if(view)scrollPage(view,action==='page-down'?1:-1);return true;}
+  if(action==='page-down'||action==='page-up'){
+    if(view&&action==='page-down'&&storage.pasteImage){
+      Promise.resolve().then(()=>storage.pasteImage(view)).then(pasted=>{if(!pasted&&!view.isDestroyed)scrollPage(view,1);}).catch(error=>storage.onClipboardError?.(error.message));
+    }else if(view)scrollPage(view,action==='page-down'?1:-1);
+    return true;
+  }
   const vertical=action==='up'||action==='down';if(!vertical)storage.goalX=null;
   const send=tr=>{if(vertical)tr.setMeta(verticalMotion,true);dispatch?.(tr.scrollIntoView());return true;};
   const move=pos=>send(state.tr.setSelection(TextSelection.between(doc.resolve(storage.mark??Math.max(0,Math.min(doc.content.size,pos))),doc.resolve(Math.max(0,Math.min(doc.content.size,pos))))));
@@ -80,7 +85,7 @@ export function emacsAction(state,action,storage,dispatch,view){
     killBuffer=doc.slice(a,b);
     if(view&&storage.writeClipboard){
       const selected=selection.from===a&&selection.to===b?selection:TextSelection.between(doc.resolve(a),doc.resolve(b));
-      try{storage.writeClipboard(selectionClipboardSlice(selected),view);}catch(error){storage.onClipboardError?.(error.message);}
+      try{Promise.resolve(storage.writeClipboard(selectionClipboardSlice(selected),view)).catch(error=>storage.onClipboardError?.(error.message));}catch(error){storage.onClipboardError?.(error.message);}
     }
   };
   const cut=(a,b)=>{if(a===b)return true;remember(a,b);storage.mark=null;return send(closeHistory(state.tr).delete(a,b));};
@@ -132,8 +137,8 @@ export function emacsAction(state,action,storage,dispatch,view){
 }
 export const EmacsKeys=Extension.create({
   name:'emacsKeys',priority:1100,
-  addOptions(){return {writeClipboard:writeRichClipboard,onClipboardError:()=>{}};},
-  addStorage(){return {enabled:false,mark:null,goalX:null,prefix:null,historyDirection:'undo',historyActive:false,historyInterrupted:false,writeClipboard:this.options.writeClipboard,onClipboardError:this.options.onClipboardError};},
+  addOptions(){return {writeClipboard:writeRichClipboard,onClipboardError:()=>{},pasteImage:null};},
+  addStorage(){return {enabled:false,mark:null,goalX:null,prefix:null,historyDirection:'undo',historyActive:false,historyInterrupted:false,writeClipboard:this.options.writeClipboard,onClipboardError:this.options.onClipboardError,pasteImage:this.options.pasteImage};},
   addProseMirrorPlugins(){const storage=this.storage;return [new Plugin({
     props:{handleKeyDown(view,event){
       if(!storage.enabled||event.isComposing||event.target?.closest?.('input,textarea,select'))return false;

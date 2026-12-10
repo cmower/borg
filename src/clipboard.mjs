@@ -86,8 +86,23 @@ export function copyRichSelection(view,event) {
   return true;
 }
 
-export function writeRichClipboard(slice,view) {
+export async function writeRichClipboard(slice,view) {
   view.someProp('transformCopied',transform=>{slice=transform(slice,view);});
   const html=clipboardHTML(slice,view.state.schema,view.dom.ownerDocument),text=clipboardPlainText(slice.content);
-  if(!globalThis.borgDesktop?.writeClipboard?.({html,text}))throw new Error('Could not copy to the system clipboard. Your selection is still available with Ctrl+Y.');
+  if(!await globalThis.borgDesktop?.writeClipboard?.({html,text}))throw new Error('Could not copy to the system clipboard. Your selection is still available with Ctrl+Y.');
+}
+
+export async function desktopClipboardImage(bridge=globalThis.borgDesktop) {
+  const result=await bridge?.readClipboardImage?.();
+  if(!result)return null;
+  if(result.error)throw new Error(result.error);
+  if(!['image/png','image/jpeg','image/webp','image/gif'].includes(result.type)||typeof result.base64!=='string'||result.base64.length>16*1024*1024)throw new Error('Invalid clipboard image.');
+  const bytes=Uint8Array.from(atob(result.base64),c=>c.charCodeAt(0));
+  return new File([bytes],'image.'+({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif'}[result.type]),{type:result.type});
+}
+
+export function pastedImageFiles(data) {
+  const files=[...(data?.files||[])].filter(f=>f.type.startsWith('image/'));
+  if(files.length)return files;
+  return [...(data?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
 }

@@ -5,8 +5,8 @@ import StarterKit from '@tiptap/starter-kit';
 import {EditorState,TextSelection} from '@tiptap/pm/state';
 import {history,closeHistory} from '@tiptap/pm/history';
 import {EmacsKeys} from '../src/emacs.mjs';
-import {clipboardPlainText} from '../src/clipboard.mjs';
-import {clipboardContent,replyToClipboardWrite} from '../packaging/desktop-policy.mjs';
+import {clipboardPlainText,desktopClipboardImage,pastedImageFiles} from '../src/clipboard.mjs';
+import {clipboardContent,writeClipboardRequest,readClipboardImageRequest} from '../packaging/desktop-policy.mjs';
 
 const schema=getSchema([StarterKit]);
 function fixture(doc=schema.node('doc',null,[schema.node('paragraph',null,schema.text('hello'))]),writeClipboard=()=>{}){
@@ -78,11 +78,46 @@ test('desktop clipboard accepts bounded text and HTML without exposing extra for
   for(const value of [null,{},'text',{text:'Hello'},{text:3,html:''},{text:'',html:3},{text:'x'.repeat(8*1024*1024+1),html:''},{text:'',html:'x'.repeat(16*1024*1024+1)}])assert.equal(clipboardContent(value),null);
 });
 
-test('desktop clipboard replies once after writing and rejects foreign windows and frames',()=>{
+test('desktop clipboard awaits writes and rejects foreign windows and frames',async()=>{
   const owner={mainFrame:{}},content={text:'Hello',html:'<b>Hello</b>'};
   for(const [sender,senderFrame,writeFails,expected] of [[owner,owner.mainFrame,false,true],[{},owner.mainFrame,false,false],[owner,{},false,false],[owner,owner.mainFrame,true,false]]){
-    const calls=[],event={sender,senderFrame,set returnValue(value){calls.push(['reply',value]);}};
-    replyToClipboardWrite(event,content,owner,value=>{assert.deepEqual(value,content);if(writeFails)throw new Error('Clipboard is busy');calls.push(['write']);});
-    assert.deepEqual(calls,expected?[['write'],['reply',true]]:[['reply',false]]);
+    const calls=[],event={sender,senderFrame};
+    const result=await writeClipboardRequest(event,content,owner,async value=>{await Promise.resolve();assert.deepEqual(value,content);if(writeFails)throw new Error('Clipboard is busy');calls.push(['write']);});assert.equal(result,expected);
+    assert.deepEqual(calls,expected?[['write']]:[]);
   }
+});
+
+test('desktop clipboard image bridge reads bounded image data only from the owning frame',async()=>{
+  const owner={mainFrame:{}},event={sender:owner,senderFrame:owner.mainFrame},bytes=Uint8Array.of(137,80,78,71,13,10,26,10),blob=new Blob([bytes],{type:'image/png'});
+  let reads=0;const read=async()=>{reads++;return [{types:['text/plain','image/png'],getType:async type=>{assert.equal(type,'image/png');return blob;}}];};
+  for(const other of [{sender:{},senderFrame:owner.mainFrame},{sender:owner,senderFrame:{}}])assert.equal(await readClipboardImageRequest(other,owner,read),null);
+  assert.equal(reads,0);
+  const result=await readClipboardImageRequest(event,owner,read),file=await desktopClipboardImage({readClipboardImage:async()=>result});
+  assert.equal(file.type,'image/png');assert.equal(file.name,'image.png');assert.deepEqual(new Uint8Array(await file.arrayBuffer()),bytes);
+  assert.equal(await readClipboardImageRequest(event,owner,async()=>[{types:['text/plain']}]),null);
+  const large=await readClipboardImageRequest(event,owner,async()=>[{types:['image/png'],getType:async()=>({size:12*1024*1024+1})}]);assert.match(large.error,/12 MB/);
+  await assert.rejects(desktopClipboardImage({readClipboardImage:async()=>large}),/12 MB/);
+  assert.match((await readClipboardImageRequest(event,owner,async()=>{throw Error('busy');})).error,/clipboard/);
+  assert.equal(await desktopClipboardImage({}),null);
+});
+
+test('image paste accepts browser files or desktop clipboard items without duplicating images',()=>{
+  const image=new File(['png'],'image.png',{type:'image/png'}),text=new File(['text'],'text.txt',{type:'text/plain'}),item={kind:'file',type:'image/png',getAsFile:()=>image};
+  assert.deepEqual(pastedImageFiles({files:[image,text],items:[item]}),[image]);
+  assert.deepEqual(pastedImageFiles({files:[],items:[item,{kind:'file',type:'image/png',getAsFile:()=>null}]}),[image]);
+  assert.deepEqual(pastedImageFiles({files:[text]}),[]);
+});
+
+test('Emacs Ctrl+V pastes a screenshot before paging, and pages normally for a text clipboard',async()=>{
+  const f=fixture(),scroller={clientHeight:600,scrollHeight:2400,scrollTop:200};
+  f.view.dom={parentElement:scroller,ownerDocument:{defaultView:{getComputedStyle:node=>node===scroller?{overflowY:'auto'}:{lineHeight:'24px'}},querySelector:()=>null}};
+  let pasted=0;f.storage.pasteImage=async()=>{pasted++;return true;};
+  assert.equal(f.key('v'),true);await new Promise(resolve=>setImmediate(resolve));assert.equal(pasted,1);assert.equal(scroller.scrollTop,200);
+  f.storage.pasteImage=async()=>false;f.key('v');await new Promise(resolve=>setImmediate(resolve));assert.equal(scroller.scrollTop,752);
+  f.storage.pasteImage=async()=>{throw Error('Image too large');};f.key('v');await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(f.errors,['Image too large']);assert.equal(scroller.scrollTop,752);
+});
+
+test('asynchronous clipboard write failures are reported and retain the kill buffer',async()=>{
+  const f=fixture(undefined,async()=>{throw Error('Async clipboard unavailable');});f.select(1,6);f.key('w',{ctrlKey:false,altKey:true});
+  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(f.errors,['Async clipboard unavailable']);f.select(6);f.key('y');assert.equal(f.view.state.doc.textContent,'hellohello');
 });
