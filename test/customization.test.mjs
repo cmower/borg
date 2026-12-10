@@ -6,7 +6,7 @@ import path from 'node:path';
 import {getSchema} from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {EditorState,NodeSelection,TextSelection} from '@tiptap/pm/state';
-import {history} from '@tiptap/pm/history';
+import {history,undo} from '@tiptap/pm/history';
 import {Timestamp,DateHeading,insertDateHeading} from '../src/note-tools.mjs';
 import {emacsAction} from '../src/emacs.mjs';
 import {defaultSettings,validateSettings,themeVariables} from '../lib/settings.mjs';

@@ -29,4 +29,3 @@ try{
   if(path.dirname(path.resolve(temp))!==path.resolve(os.tmpdir()))throw new Error('Unexpected temporary folder.');
   await fs.rm(temp,{recursive:true,force:true});
 }
-

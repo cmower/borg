@@ -58,4 +58,3 @@ test('image paste accepts browser files or desktop clipboard items without dupli
   assert.deepEqual(pastedImageFiles({files:[],items:[item,{kind:'file',type:'image/png',getAsFile:()=>null}]}),[image]);
   assert.deepEqual(pastedImageFiles({files:[text]}),[]);
 });
-
