@@ -50,6 +50,14 @@ app.whenReady().then(async()=>{
   ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
   Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'editMenu'}]):null);
   const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{
+    if(process.platform==='linux'){
+      // Exercise X11's native shortcut path on the isolated virtual desktop.
+      // Electron's synthetic renderer events can disappear without a DOM event.
+      const handle=String(window.getNativeWindowHandle().readUInt32LE(0));
+      await promisify(execFile)('xdotool',['windowactivate','--sync',handle]);
+      const chord=[...modifiers.map(value=>({control:'ctrl',meta:'super'}[value]||value)),keyCode.toLowerCase()].join('+');
+      await promisify(execFile)('xdotool',['key','--clearmodifiers',chord]);await pause(80);return;
+    }
     // macOS dispatches Cmd+C/X/V through native Edit-menu roles. Synthetic
     // renderer events do not invoke NSMenu accelerators; exercise those same
     // standard edit commands here, and physical Ctrl shortcuts on Windows/Linux.
