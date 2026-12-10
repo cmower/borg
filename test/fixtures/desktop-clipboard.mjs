@@ -2,19 +2,29 @@ import {app,BrowserWindow,Menu,ipcMain,clipboard,ClipboardItem,nativeImage} from
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {execFile} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 
 if(process.env.CI!=='true')throw new Error('CI only.');
 const [payload,temp]=process.argv.slice(2);
 app.setPath('userData',path.join(temp,'electron'));
 app.on('window-all-closed',()=>{});
-let stage='starting Electron',window,command;
+let stage='starting Electron',window,command,windowManager;
+process.on('exit',()=>windowManager?.kill());
 const timeout=setTimeout(()=>{console.error('Native clipboard test timed out while '+stage);app.exit(1);},90000);
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(check,message){for(let i=0;i<80;i++){if(await check())return;await pause(100);}throw Error(message);}
 // Finish loading this module before waiting for Electron's ready event.
 app.whenReady().then(async()=>{
+  if(process.platform==='linux'){
+    stage='starting the virtual desktop window manager';
+    windowManager=spawn('openbox',['--sm-disable'],{stdio:'ignore'});
+    let managerError;windowManager.on('error',error=>{managerError=error;});
+    await until(async()=>{
+      if(managerError)throw managerError;
+      try{return /Openbox/i.test((await promisify(execFile)('wmctrl',['-m'])).stdout);}catch{return false;}
+    },'The virtual desktop window manager did not start');
+  }
   const {readClipboardImageRequest}=await import(pathToFileURL(path.join(payload,'desktop-policy.mjs')));
   const owner={mainFrame:{}},event={sender:owner,senderFrame:owner.mainFrame};
   const png=nativeImage.createFromBitmap(Buffer.from([100,150,200,255]),{width:1,height:1}).toPNG();

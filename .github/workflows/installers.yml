@@ -50,6 +50,13 @@ jobs:
         env:
           BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
         run: node scripts/smoke-package.mjs
+      - name: Prepare Linux virtual desktop
+        # Xvfb supplies a display; Openbox manages native keyboard focus.
+        # The fixture starts it only within this test's disposable display.
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends openbox wmctrl
       - name: Test native desktop clipboard
         env:
           BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
