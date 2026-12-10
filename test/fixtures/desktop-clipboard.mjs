@@ -10,6 +10,7 @@ const [payload,temp]=process.argv.slice(2);
 app.setPath('userData',path.join(temp,'electron'));
 app.on('window-all-closed',()=>{});
 let stage='starting Electron',window,command,windowManager;
+const nativeEvents=[];
 process.on('exit',()=>windowManager?.kill());
 const timeout=setTimeout(()=>{console.error('Native clipboard test timed out while '+stage);app.exit(1);},90000);
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -43,10 +44,7 @@ app.whenReady().then(async()=>{
   const config=await (await fetch(base+'/api/config')).json();
   const headers={'X-Borg-Token':config.token,'Content-Type':'application/json'};
   const api=async(route,method='GET',body)=>{const response=await fetch(base+route,{method,headers,...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();assert.ok(response.ok,JSON.stringify(result));return result;};
-  window=new BrowserWindow({width:1280,height:900,webPreferences:{preload:path.join(payload,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
-  const wc=window.webContents,js=code=>wc.executeJavaScript(code,true);
-  wc.session.setPermissionRequestHandler((_wc,permission,callback)=>callback(permission==='clipboard-sanitized-write'));
-  wc.session.setPermissionCheckHandler((_wc,permission)=>permission==='clipboard-sanitized-write');
+  let wc;const js=code=>wc.executeJavaScript(code,true);
   ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
   Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'editMenu'}]):null);
   const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{
@@ -69,9 +67,14 @@ app.whenReady().then(async()=>{
     stage='opening the editor with navigation '+(emacs?'enabled':'disabled');
     const {workspace}=await api('/api/documents');await api('/api/workspace','PUT',{workspace:{...workspace,settings:{...workspace.settings,emacs}},revision:workspace.revision});
     const doc=await api('/api/documents','POST',{title:'Clipboard '+emacs});
-    // Force a new renderer bootstrap so each mode reads its new library settings.
-    // Changing only the document hash can reuse the previous React settings.
-    await window.loadURL('about:blank');
+    // Launch each mode exactly like the app: a fresh window loading Borg directly.
+    // Reusing a window across about:blank can leave Linux input on the old frame.
+    window?.destroy();
+    window=new BrowserWindow({width:1280,height:900,show:false,webPreferences:{preload:path.join(payload,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+    wc=window.webContents;
+    wc.session.setPermissionRequestHandler((_wc,permission,callback)=>callback(permission==='clipboard-sanitized-write'));
+    wc.session.setPermissionCheckHandler((_wc,permission)=>permission==='clipboard-sanitized-write');
+    wc.on('before-input-event',(_event,input)=>nativeEvents.push({type:input.type,key:input.key,control:input.control}));
     await window.loadURL(base+'#document='+encodeURIComponent(doc.id));window.show();window.focus();wc.focus();
     await until(()=>js(`!!document.querySelector('.tiptap[contenteditable="true"]')`),'Editor did not load');
     window.focus();wc.focus();
@@ -103,4 +106,4 @@ app.whenReady().then(async()=>{
   }
   window.destroy();await command('--stop');clearTimeout(timeout);
   console.log('Native clipboard checks passed.');app.exit(0);
-}).catch(async error=>{console.error('Native clipboard test failed while '+stage,error);if(window&&!window.isDestroyed())try{console.error('Editor diagnostics:',JSON.stringify(await window.webContents.executeJavaScript(`({focus:document.hasFocus(),active:document.activeElement?.outerHTML?.slice(0,1500),editors:[...document.querySelectorAll('.tiptap')].map(node=>node.innerHTML),events:window.clipboardEvents})`)));console.error('Clipboard text:',await clipboard.readText());}catch{}window?.destroy();try{await command?.('--stop');}catch{}clearTimeout(timeout);app.exit(1);});
+}).catch(async error=>{console.error('Native clipboard test failed while '+stage,error);if(window&&!window.isDestroyed())try{console.error('Native input diagnostics:',JSON.stringify({events:nativeEvents,windowFocus:window.isFocused(),contentsFocus:window.webContents.isFocused(),focusedFrame:window.webContents.focusedFrame?.url}));console.error('Editor diagnostics:',JSON.stringify(await window.webContents.executeJavaScript(`({focus:document.hasFocus(),active:document.activeElement?.outerHTML?.slice(0,1500),editors:[...document.querySelectorAll('.tiptap')].map(node=>node.innerHTML),events:window.clipboardEvents})`)));console.error('Clipboard text:',await clipboard.readText());}catch{}window?.destroy();try{await command?.('--stop');}catch{}clearTimeout(timeout);app.exit(1);});
