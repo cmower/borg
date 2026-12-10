@@ -14,6 +14,13 @@ if(!payload||!path.isAbsolute(payload))throw new Error('Set BORG_TEST_PAYLOAD to
 const temp=await fs.mkdtemp(path.join(os.tmpdir(),'borg-clipboard-test-'));
 try{
   const executable=electronExecutable(path.join(payload,'desktop'));
+  if(process.platform==='linux'){
+    // Ubuntu runners restrict unprivileged user namespaces. Install the
+    // verified Chromium sandbox helper correctly, keeping sandboxing enabled.
+    const helper=path.join(payload,'desktop','chrome-sandbox');
+    await promisify(execFile)('sudo',['chown','root:root',helper],{timeout:10000});
+    await promisify(execFile)('sudo',['chmod','4755',helper],{timeout:10000});
+  }
   const args=[fileURLToPath(new URL('../test/fixtures/desktop-clipboard.mjs',import.meta.url)),payload,temp];
   const result=await promisify(execFile)(process.platform==='linux'?'xvfb-run':executable,process.platform==='linux'?['-a',executable,...args]:args,{windowsHide:true,timeout:45000,maxBuffer:1024*1024});
   if(!result.stdout.includes('Native clipboard checks passed.'))throw new Error('The desktop clipboard test did not finish: '+result.stdout+' '+result.stderr);
