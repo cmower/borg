@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- Copy selected images as PNG data with Ctrl/Cmd+C, ready to paste into other image-capable apps or back into Borg. Preserve cropping, borders and rounded corners in the copied image in both browser and desktop editions.
+- Cut an image only after the clipboard write succeeds; retain it and show an error if copying fails.
+
 ## 2.1.1
 
 - Make agenda timeline dates clickable, scrolling to the matching date or task and respecting the fixed header. Support keyboard activation and reduced-motion preferences.

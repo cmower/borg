@@ -107,6 +107,34 @@ app.whenReady().then(async()=>{
     stage='pasting a screenshot';await focusEnd();await screenshot();await key('V');
     await until(()=>js(`!!document.querySelector('.tiptap img[src*="/assets-local/"]')`),'Native screenshot paste failed');
     await key('S');await until(async()=>JSON.stringify((await api('/api/document/'+encodeURIComponent(doc.id))).document).includes('assets-local'),'Pasted image was not saved');
+    stage='copying a selected image to the system clipboard';
+    const selectImage=async()=>{
+      await js(`document.querySelector('.tiptap .image-node img').scrollIntoView({block:'center'})`);
+      await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+      const point=await js(`(()=>{const box=document.querySelector('.tiptap .image-node img').getBoundingClientRect();return {x:Math.round(box.left+box.width/2),y:Math.round(box.top+box.height/2)};})()`);
+      wc.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});wc.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});
+      await until(()=>js(`!!document.querySelector('.tiptap .image-node.selected')`),'The image was not selected');
+    };
+    await selectImage();await clipboard.write([new ClipboardItem({'text/plain':'Image copy sentinel'})]);await key('C');
+    await until(async()=>(await clipboard.read()).some(item=>item.types.includes('image/png')),'Copying the selected image did not put PNG data on the clipboard');
+    const copiedImage=(await clipboard.read()).find(item=>item.types.includes('image/png'));
+    const bitmap=nativeImage.createFromBuffer(Buffer.from(await (await copiedImage.getType('image/png')).arrayBuffer()));
+    assert.deepEqual(bitmap.getSize(),{width:1,height:1});assert.deepEqual(bitmap.toBitmap(),nativeImage.createFromBuffer(png).toBitmap());
+    // A separate, ordinary web page consumes the system clipboard without any
+    // Borg preload, paste handler or document assets: this is a portable image.
+    stage='pasting the copied image outside Borg';
+    const receiver=new BrowserWindow({width:500,height:300,webPreferences:{contextIsolation:true,sandbox:true,nodeIntegration:false}});
+    try{
+      await receiver.loadURL('data:text/html,<div contenteditable="true" id="paste">Paste image here</div>');receiver.show();receiver.focus();
+      await receiver.webContents.executeJavaScript(`document.querySelector('#paste').focus();document.addEventListener('paste',event=>{window.pastedTypes=[...(event.clipboardData?.files||[])].map(file=>file.type);});`,true);
+      await receiver.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))',true);
+      receiver.webContents.paste();
+      await until(()=>receiver.webContents.executeJavaScript(`window.pastedTypes?.includes('image/png')`),'An external page did not receive the image');
+    }finally{receiver.destroy();window.focus();wc.focus();}
+    stage='cutting and pasting a selected image';
+    await selectImage();await key('X');await until(()=>js(`!document.querySelector('.tiptap .image-node')`),'Image cut did not remove the copied image');
+    await focusEnd();await key('V');await until(()=>js(`!!document.querySelector('.tiptap .image-node img')`),'Copied image could not be pasted back into Borg');
+    await key('S');
   }
   window.destroy();await command('--stop');clearTimeout(timeout);
   console.log('Native clipboard checks passed.');app.exit(0);

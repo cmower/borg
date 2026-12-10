@@ -80,7 +80,10 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     content: section.body,
     editorProps: {
       attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
-      handleDOMEvents: {copy:copyRichSelection,cut:copyRichSelection},
+      handleDOMEvents: {
+        copy:(view,event)=>copyRichSelection(view,event,{resolveURL:assetURL,onError:message=>latest.current.onError(message)}),
+        cut:(view,event)=>copyRichSelection(view,event,{resolveURL:assetURL,onError:message=>latest.current.onError(message)}),
+      },
       handleClick(view, pos, event) {
         const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('data-borg-href')||anchor?.getAttribute('href'));
         if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;

@@ -1,6 +1,7 @@
 import {DOMSerializer,Fragment,Slice} from '@tiptap/pm/model';
 import {closeHistory} from '@tiptap/pm/history';
 import {timestampLabel} from '../lib/note-tools.mjs';
+import {copyImageSelection} from './image-clipboard.mjs';
 
 export function selectionClipboardSlice(selection) {
   const slice=selection.content(),starts=[];
@@ -76,8 +77,9 @@ export function clipboardHTML(slice,schema,document) {
   return root.innerHTML;
 }
 
-export function copyRichSelection(view,event) {
+export function copyRichSelection(view,event,options) {
   if(!event.clipboardData||view.state.selection.empty||event.target?.closest?.('input,textarea,select'))return false;
+  if(copyImageSelection(view,event,options))return true;
   let slice=selectionClipboardSlice(view.state.selection);
   view.someProp('transformCopied',transform=>{slice=transform(slice,view);});
   const html=clipboardHTML(slice,view.state.schema,view.dom.ownerDocument),text=clipboardPlainText(slice.content);
