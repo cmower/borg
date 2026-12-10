@@ -86,12 +86,6 @@ export function copyRichSelection(view,event) {
   return true;
 }
 
-export async function writeRichClipboard(slice,view) {
-  view.someProp('transformCopied',transform=>{slice=transform(slice,view);});
-  const html=clipboardHTML(slice,view.state.schema,view.dom.ownerDocument),text=clipboardPlainText(slice.content);
-  if(!await globalThis.borgDesktop?.writeClipboard?.({html,text}))throw new Error('Could not copy to the system clipboard. Your selection is still available with Ctrl+Y.');
-}
-
 export async function desktopClipboardImage(bridge=globalThis.borgDesktop) {
   const result=await bridge?.readClipboardImage?.();
   if(!result)return null;

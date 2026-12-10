@@ -121,7 +121,7 @@ if(win) {
     const nsisArchive=await download('https://github.com/electron-userland/electron-builder-binaries/releases/download/nsis-3.0.4.1/nsis-3.0.4.1.7z','nsis-3.0.4.1.7z','9877df902530f96357d13a7a31ae2b9df67f48b11ffc9a1700a7c961574ec5fa');
     const tools=path.join(staging,'nsis');await fs.mkdir(tools);run('tar',['-xf',nsisArchive,'-C',tools]);nsis=path.join(tools,'Bin','makensis.exe');
   }
-  artifact=path.join(output,desktop?'Assimilate-desktop.exe':'Assimilate.exe');
+  artifact=path.join(output,`Assimilate-${desktop?'desktop-':''}${target}.exe`);
   const defines=[`/DPAYLOAD=${payload}`,`/DOUTPUT=${artifact}`,`/DVERSION=${version}`,`/DREMOVE_FILES=${remove}`,`/DVALIDATOR=${path.join(repo,'packaging','validate-folder.mjs')}`];
   if(desktop)defines.push('/DDESKTOP_APP=1','/DREGKEY=Software\\BorgDesktop','/DSHORTCUT_NAME=Borg Desktop');
   if(process.env.BORG_INSTALLER_TEST==='1')defines.push('/DREGKEY=Software\\BorgInstallerTest','/DSHORTCUT_NAME=Borg Installer Test');

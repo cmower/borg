@@ -14,10 +14,6 @@
 .outline>button.outline-status-CANCELLED{background:color-mix(in srgb,var(--cancelled-fill) 45%,var(--page))}
 .agenda>.stats,.review-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
 .agenda-timeline{margin:12px 0 20px;padding:12px 14px 20px;border:1px solid var(--line);border-radius:8px;background:var(--page)}
-.timeline-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:12px}
-.timeline-heading strong{color:var(--ink);font-weight:600}
-.timeline-heading small{white-space:nowrap;display:flex;align-items:center;gap:5px}
-.timeline-heading i{width:9px;height:9px;border-radius:2px;background:#eee9f6;border:1px solid #ded4ed}
 .timeline-days{display:grid;gap:3px}
 .timeline-day{position:relative;text-align:center;border-radius:4px;background:var(--soft);padding:4px 0 3px;color:var(--ink);font-size:11px;border:1px solid transparent;outline-offset:2px}
 .timeline-day.weekend{background:color-mix(in srgb,#e6dcef 65%,var(--page))}
@@ -31,5 +27,21 @@
 .timeline-later{display:block;margin-top:18px;font-size:11px}
 .review-task-list td>.status-badge{display:table;margin-top:5px}
 @media(max-width:900px){.agenda>.stats,.review-stats{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.timeline-dense{gap:1px}.timeline-dense .timeline-day{font-size:9px}.timeline-dense .timeline-count{margin:0!important;font-size:9px}.timeline-dense .timeline-weekday{font-size:8px}}
-@media(max-width:650px){.timeline-heading{align-items:flex-start;flex-direction:column}.timeline-dense{grid-template-columns:repeat(7,minmax(0,1fr))!important;row-gap:16px}.timeline-dense .timeline-day{font-size:11px}.agenda-timeline{padding-left:8px;padding-right:8px}.agenda>.stats,.review-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.timeline-dense{grid-template-columns:repeat(7,minmax(0,1fr))!important;row-gap:16px}.timeline-dense .timeline-day{font-size:11px}.agenda-timeline{padding-left:8px;padding-right:8px}.agenda>.stats,.review-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.status-badge,.section-heading{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.timeline-day:disabled{opacity:1;color:var(--ink)}
+.timeline-day.past:disabled{opacity:.55}
+.timeline-day:not(:disabled):hover{border-color:var(--blue);color:var(--ink);box-shadow:0 2px 5px #173a6020}
+.agenda-legend{justify-content:flex-end;font-size:11px}
+.agenda-legend .legend-weekend:before{background:#e6dcef;border:1px solid #c6b5da}
+.agenda-legend .legend-overdue:before{background:#c04c6a}
+.agenda-legend .legend-today:before{background:#d6a039}
+.agenda-legend .legend-soon:before{background:#6fafd0}
+.task-row.timing-overdue{border-left-color:#c04c6a;background:#fff0f4}
+.task-row.timing-today{border-left-color:#d6a039;background:#fffaed}
+.task-row.timing-soon{border-left-color:#6fafd0;background:#f1f9fd}
+.task-row.timing-overdue .task-dates>span,.agenda .overdue{color:#a73354!important}
+.task-row.timing-today .task-dates>span{color:#8b650e}
+.task-row.timing-soon .task-dates>span{color:#326f92}
+.agenda-group:focus,.task-row:focus{outline:2px solid var(--blue);outline-offset:5px;border-radius:6px}

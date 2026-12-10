@@ -7,7 +7,7 @@ import {createInterface} from 'node:readline/promises';
 
 const source=path.dirname(fileURLToPath(import.meta.url));
 const mac=process.platform==='darwin';
-if(!mac && process.platform!=='linux') throw new Error('Use Assimilate.exe on Windows.');
+if(!mac && process.platform!=='linux') throw new Error('Use Assimilate-win32-x64.exe on Windows.');
 const options=process.argv.slice(2), yes=options.includes('--yes');
 const input=createInterface({input:process.stdin,output:process.stdout});
 const ask=async(label,fallback)=>yes?fallback:(await input.question(`${label} [${fallback}]: `)).trim()||fallback;

@@ -57,7 +57,7 @@ jobs:
       - name: Test Windows desktop installation and upgrade
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/test-windows-installer.ps1 -Installer ./release/Assimilate-desktop.exe -AppName 'Borg Desktop'
+        run: ./scripts/test-windows-installer.ps1 -Installer ./release/Assimilate-desktop-win32-x64.exe -AppName 'Borg Desktop'
       - name: Test Unix desktop installation and upgrade
         if: runner.os != 'Windows'
         env:

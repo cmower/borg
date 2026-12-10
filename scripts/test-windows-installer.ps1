@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Installer = (Join-Path $PSScriptRoot '..\release\Assimilate.exe'),[string]$AppName = 'Borg')
+param([string]$Installer = (Join-Path $PSScriptRoot '..\release\Assimilate-win32-x64.exe'),[string]$AppName = 'Borg')
 $ErrorActionPreference = 'Stop'
 # Run only on disposable CI hosts: the test exercises the real Start menu and registry entries.
 if ($env:CI -ne 'true') { throw 'Run this installation test on a disposable CI host.' }

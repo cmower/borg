@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1
+
+- Make agenda timeline dates clickable, scrolling to the matching date or task and respecting the fixed header. Support keyboard activation and reduced-motion preferences.
+- Remove the next-deadline heading, place the weekend key alongside the other legends, and distinguish missed deadlines (rose), today (amber), and upcoming tasks (blue).
+- Limit optional desktop Emacs support to navigation and selection. Keep native copy, cut, paste, undo and redo shortcuts, including rich text and images. Remove the internal kill/yank clipboard and custom text clipboard bridge.
+- Name Windows downloads Assimilate-win32-x64.exe and Assimilate-desktop-win32-x64.exe to match the platform-qualified macOS and Linux downloads. Existing installations still upgrade in place.
+
 ## 2.1.0
 
 - Add CANCELLED alongside TODO and DONE, with an editable cancellation date. Closed agenda tasks include both outcomes, and cancelled tasks are excluded from open counts and overdue alerts. Convert existing NEXT and WAITING tasks to TODO without losing their content.

@@ -1,7 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron');
 contextBridge.exposeInMainWorld('borgDesktop',{
   isDesktop:true,
-  writeClipboard(content){return ipcRenderer.invoke('borg:write-clipboard',content);},
   readClipboardImage(){return ipcRenderer.invoke('borg:read-clipboard-image');},
   onBeforeClose(callback){
     if(typeof callback!=='function')throw new TypeError('Expected a save callback.');

@@ -1,17 +1,4 @@
 import path from 'node:path';
-export function clipboardContent(value){
-  if(!value||typeof value.text!=='string'||typeof value.html!=='string'||value.text.length>8*1024*1024||value.html.length>16*1024*1024)return null;
-  return {text:value.text,html:value.html};
-}
-export async function writeClipboardRequest(event,value,owner,write){
-  try{
-    if(event.sender===owner&&event.senderFrame===owner.mainFrame){
-      const content=clipboardContent(value);
-      if(content){await write(content);return true;}
-    }
-  }catch{}
-  return false;
-}
 export async function readClipboardImageRequest(event,owner,read){
   if(event.sender!==owner||event.senderFrame!==owner.mainFrame)return null;
   try{

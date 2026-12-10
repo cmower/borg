@@ -1,4 +1,4 @@
-import {app,BrowserWindow,Menu,dialog,ipcMain,shell,clipboard,ClipboardItem} from 'electron';
+import {app,BrowserWindow,Menu,dialog,ipcMain,shell,clipboard} from 'electron';
 import fs from 'node:fs/promises';
 import {readFileSync,unlinkSync,mkdirSync,existsSync} from 'node:fs';
 import path from 'node:path';
@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {randomUUID} from 'node:crypto';
-import {desktopURL,externalURL,writeClipboardRequest,readClipboardImageRequest} from './desktop-policy.mjs';
+import {desktopURL,externalURL,readClipboardImageRequest} from './desktop-policy.mjs';
 import {preferencesDirectory} from './installation-paths.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),root=process.env.BORG_APP_ROOT||here;
@@ -33,7 +33,6 @@ else{
     window=new BrowserWindow({title:'Borg Desktop',width:1280,height:900,minWidth:700,minHeight:500,show:false,backgroundColor:'#ffffff',icon,
       webPreferences:{preload:path.join(here,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
     const wc=window.webContents;
-    ipcMain.handle('borg:write-clipboard',(event,value)=>writeClipboardRequest(event,value,wc,content=>clipboard.write([new ClipboardItem({'text/plain':content.text,'text/html':content.html})])));
     ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
     window.on('closed',()=>{clearTimeout(closeTimer);window=null;});
     window.once('ready-to-show',()=>{window.show();window.focus();});

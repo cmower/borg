@@ -7,7 +7,7 @@ import {newDocument,section,validateDocument} from '../lib/model.mjs';
 import {Store} from '../lib/store.mjs';
 import {completionDates,makeReview,localDay} from '../lib/review.mjs';
 import {importOrg} from '../lib/org.mjs';
-import {inAgendaScope,taskTone,groupTasks,sortCompletedTasks,agendaTimeline,agendaDateLabel} from '../lib/agenda.mjs';
+import {inAgendaScope,taskTone,groupTasks,sortCompletedTasks,agendaTimeline,agendaDateTarget,agendaDateLabel} from '../lib/agenda.mjs';
 
 const today='2026-12-10',repeat={every:1,unit:'week',from:'schedule'};
 const task=(title,extra={})=>({...section(title,{status:'TODO'}),file:'test.borg',fileTitle:'Test',...extra});
@@ -67,4 +67,15 @@ test('timeline stays bounded for all tasks, month/leap/year boundaries, and omit
   assert.equal(agendaTimeline([],'fortnight','2026-12-25').end,'2027-01-07');
   const r=agendaTimeline([task('Later',{deadline:'2035-01-01'})],'all',today);assert.equal(r.days.length,31);assert.equal(r.later,1);
   assert.equal(agendaTimeline([],'done',today),null);assert.equal(agendaTimeline([],'unscheduled',today),null);
+});
+
+test('timeline date navigation reaches the date group or a task grouped under a different date',()=>{
+  const monday=task('Monday',{deadline:'2026-12-14'}),scheduled=task('Scheduled earlier',{deadline:'2026-12-14',scheduled:today});
+  assert.deepEqual(agendaDateTarget([monday,scheduled],'2026-12-14',today),{date:'2026-12-14'});
+  assert.deepEqual(agendaDateTarget([scheduled],'2026-12-14',today),{file:scheduled.file,id:scheduled.id});
+  assert.deepEqual(agendaDateTarget([scheduled],today,today),{date:today});
+  const overdue=task('Overdue',{deadline:'2026-12-09'});
+  assert.deepEqual(agendaDateTarget([overdue],'2026-12-09',today),{file:overdue.file,id:overdue.id});
+  assert.equal(agendaDateTarget([monday],'2026-12-12',today),null);
+  assert.equal(agendaDateTarget([{...monday,status:'CANCELLED'}],'2026-12-14',today),null);
 });

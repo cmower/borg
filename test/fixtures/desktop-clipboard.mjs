@@ -1,34 +1,74 @@
-import {app,clipboard,ClipboardItem,nativeImage} from 'electron';
+import {app,BrowserWindow,Menu,ipcMain,clipboard,ClipboardItem,nativeImage} from 'electron';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 
 if(process.env.CI!=='true')throw new Error('CI only.');
 const [payload,temp]=process.argv.slice(2);
-app.setPath('userData',temp);
-let stage='starting Electron';
-const timeout=setTimeout(()=>{console.error('Native clipboard test timed out while '+stage);app.exit(1);},30000);
-// Let Electron finish loading this module before waiting for its ready event.
-// A top-level await here prevents that event from being emitted.
+app.setPath('userData',path.join(temp,'electron'));
+app.on('window-all-closed',()=>{});
+let stage='starting Electron',window,command;
+const timeout=setTimeout(()=>{console.error('Native clipboard test timed out while '+stage);app.exit(1);},90000);
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(check,message){for(let i=0;i<80;i++){if(await check())return;await pause(100);}throw Error(message);}
+// Finish loading this module before waiting for Electron's ready event.
 app.whenReady().then(async()=>{
-  stage='loading the packaged clipboard policy';
-  const {writeClipboardRequest,readClipboardImageRequest}=await import(pathToFileURL(path.join(payload,'desktop-policy.mjs')));
+  const {readClipboardImageRequest}=await import(pathToFileURL(path.join(payload,'desktop-policy.mjs')));
   const owner={mainFrame:{}},event={sender:owner,senderFrame:owner.mainFrame};
-  const content={text:'Borg clipboard test',html:'<strong>Borg clipboard test</strong>'};
-  stage='writing formatted text';
-  assert.equal(await writeClipboardRequest(event,content,owner,value=>clipboard.write([new ClipboardItem({'text/plain':value.text,'text/html':value.html})])),true);
-  stage='reading formatted text';
-  assert.equal(await clipboard.readText(),content.text);
-  const entries=await clipboard.read(),html=entries.find(item=>item.types.includes('text/html'));
-  assert.ok(html);assert.match(await (await html.getType('text/html')).text(),/<strong>Borg clipboard test<\/strong>/);
   const png=nativeImage.createFromBitmap(Buffer.from([100,150,200,255]),{width:1,height:1}).toPNG();
   assert.ok(png.length);
-  stage='writing the screenshot';
-  await clipboard.write([new ClipboardItem({'image/png':new Blob([new Uint8Array(png)],{type:'image/png'})})]);
-  stage='reading the screenshot';
+  const screenshot=()=>clipboard.write([new ClipboardItem({'image/png':new Blob([new Uint8Array(png)],{type:'image/png'})})]);
+  stage='checking the image bridge';await screenshot();
   const image=await readClipboardImageRequest(event,owner,()=>clipboard.read());
   assert.equal(image?.type,'image/png');assert.equal(nativeImage.createFromBuffer(Buffer.from(image.base64,'base64')).isEmpty(),false);
   assert.equal(await readClipboardImageRequest({...event,senderFrame:{}},owner,()=>{throw Error('Must not read');}),null);
-  console.log('Native clipboard checks passed.');
-  clearTimeout(timeout);app.exit(0);
-}).catch(error=>{console.error('Native clipboard test failed while '+stage,error);clearTimeout(timeout);app.exit(1);});
+
+  stage='starting an isolated document library';
+  const node=path.join(payload,'runtime',process.platform==='win32'?'node.exe':'node');
+  command=(...args)=>promisify(execFile)(node,[path.join(payload,'launcher.mjs'),...args],{env:{...process.env,BORG_SETTINGS_DIR:path.join(temp,'settings')},windowsHide:true,timeout:30000});
+  await command('--configure',path.join(temp,'notes'));
+  const base=(await command('--launch','--no-browser')).stdout.trim();
+  const config=await (await fetch(base+'/api/config')).json();
+  const headers={'X-Borg-Token':config.token,'Content-Type':'application/json'};
+  const api=async(route,method='GET',body)=>{const response=await fetch(base+route,{method,headers,...(body?{body:JSON.stringify(body)}:{})});const result=await response.json();assert.ok(response.ok,JSON.stringify(result));return result;};
+  window=new BrowserWindow({width:1280,height:900,webPreferences:{preload:path.join(payload,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true}});
+  const wc=window.webContents,js=code=>wc.executeJavaScript(code,true);
+  wc.session.setPermissionRequestHandler((_wc,permission,callback)=>callback(permission==='clipboard-sanitized-write'));
+  wc.session.setPermissionCheckHandler((_wc,permission)=>permission==='clipboard-sanitized-write');
+  ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
+  Menu.setApplicationMenu(process.platform==='darwin'?Menu.buildFromTemplate([{role:'editMenu'}]):null);
+  const key=async(keyCode,modifiers=[process.platform==='darwin'?'meta':'control'])=>{wc.sendInputEvent({type:'keyDown',keyCode,modifiers});wc.sendInputEvent({type:'keyUp',keyCode,modifiers});await pause(80);};
+  const focusEnd=()=>js(`(()=>{const node=document.querySelector('.tiptap');node.focus();const range=document.createRange();range.selectNodeContents(node);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()`);
+  for(const emacs of [false,true]){
+    stage='opening the editor with navigation '+(emacs?'enabled':'disabled');
+    const {workspace}=await api('/api/documents');await api('/api/workspace','PUT',{workspace:{...workspace,settings:{...workspace.settings,emacs}},revision:workspace.revision});
+    const doc=await api('/api/documents','POST',{title:'Clipboard '+emacs});
+    await window.loadURL(base+'#document='+encodeURIComponent(doc.id));window.show();window.focus();wc.focus();
+    await until(()=>js(`!!document.querySelector('.tiptap[contenteditable="true"]')`),'Editor did not load');
+    await focusEnd();
+    stage='pasting formatted text with navigation '+emacs;
+    await clipboard.write([new ClipboardItem({'text/plain':'Clipboard heading\n- Example list','text/html':'<p><strong>Clipboard heading</strong></p><ul><li>Example list</li></ul>'})]);
+    await key('V');
+    await until(()=>js(`document.querySelector('.tiptap strong')?.textContent==='Clipboard heading'&&document.querySelector('.tiptap li')?.textContent==='Example list'`),'Native paste lost text or formatting');
+    if(emacs){
+      stage='checking navigation and selection';await focusEnd();await key('A',['control']);await key('Space',['control']);await key('F',['control']);
+      assert.equal(await js('getSelection().toString().length'),1,'Ctrl+Space and Ctrl+F select text');await key('G',['control']);
+    }
+    stage='copying and cutting through the standard shortcuts';
+    await js(`(()=>{const node=document.querySelector('.tiptap');node.focus();const range=document.createRange();range.selectNodeContents(node);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()`);
+    await clipboard.write([new ClipboardItem({'text/plain':'Copy sentinel'})]);
+    await key('C');await until(async()=>/Clipboard heading/.test(await clipboard.readText()),'Native copy did not reach the system clipboard');
+    const html=(await clipboard.read()).find(item=>item.types.includes('text/html'));assert.ok(html);assert.match(await (await html.getType('text/html')).text(),/<ul[\s>]/);
+    await key('X');await until(()=>js(`document.querySelector('.tiptap').textContent===''`),'Native cut did not remove the selection');
+    await key('V');await until(()=>js(`!!document.querySelector('.tiptap li')`),'Pasting copied content did not restore the list');
+    stage='pasting plain text';await focusEnd();await clipboard.write([new ClipboardItem({'text/plain':' Plain clipboard text'})]);await key('V');
+    await until(()=>js(`document.querySelector('.tiptap').textContent.includes('Plain clipboard text')`),'Plain text paste failed');
+    stage='pasting a screenshot';await focusEnd();await screenshot();await key('V');
+    await until(()=>js(`!!document.querySelector('.tiptap img[src*="/assets-local/"]')`),'Native screenshot paste failed');
+    await key('S');await until(async()=>JSON.stringify((await api('/api/document/'+encodeURIComponent(doc.id))).document).includes('assets-local'),'Pasted image was not saved');
+  }
+  window.destroy();await command('--stop');clearTimeout(timeout);
+  console.log('Native clipboard checks passed.');app.exit(0);
+}).catch(async error=>{console.error('Native clipboard test failed while '+stage,error);window?.destroy();try{await command?.('--stop');}catch{}clearTimeout(timeout);app.exit(1);});

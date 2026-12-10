@@ -11,14 +11,14 @@ under **Assets**. Sign in to GitHub with access to this repository.
 
 | Operating system | Opens in your browser | Dedicated desktop app |
 | --- | --- | --- |
-| Windows 10/11, 64-bit | `Assimilate.exe` | `Assimilate-desktop.exe` |
+| Windows 10/11, 64-bit | `Assimilate-win32-x64.exe` | `Assimilate-desktop-win32-x64.exe` |
 | macOS, Apple Silicon | `Assimilate-darwin-arm64.zip` | `Assimilate-desktop-darwin-arm64.zip` |
 | macOS, Intel | `Assimilate-darwin-x64.zip` | `Assimilate-desktop-darwin-x64.zip` |
 | Linux, Intel/AMD | `Assimilate-linux-x64.tar.gz` | `Assimilate-desktop-linux-x64.tar.gz` |
 | Linux, ARM | `Assimilate-linux-arm64.tar.gz` | `Assimilate-desktop-linux-arm64.tar.gz` |
 
 Choose an edition and the installer for your computer. **Borg Desktop** has its
-own window and supports optional Emacs key bindings. **Borg** opens in your web
+own window and supports optional Emacs navigation. **Borg** opens in your web
 browser. You can install both and select the same document folder; no conversion
 is needed. The desktop download is larger because it bundles the browser engine.
 
@@ -37,7 +37,7 @@ operating system may show a warning; workplace installation policies may apply.
 
 ## Windows
 
-1. Download and run **Assimilate.exe** or **Assimilate-desktop.exe**.
+1. Download and run **Assimilate-win32-x64.exe** or **Assimilate-desktop-win32-x64.exe**.
 2. Choose where to keep your Borg documents. The default is
    `C:\Users\your-name\borg`.
 3. Choose whether to create a desktop shortcut, then finish setup.
@@ -111,7 +111,7 @@ installer. No public Borg website is currently provided.
 Open a hosted copy in desktop Chrome or Edge, choose your local Borg folder,
 and allow file access. The website edits the same files as the installed app
 and remembers your folder connection where browser permissions allow it.
-The installed editions also support running code locally. Emacs bindings are
+The installed editions also support running code locally. Emacs navigation is
 available only in Borg Desktop because browsers reserve some of those shortcuts.
 
 See [browser hosting setup](docs/browser-hosting.md) for deployment and updates.

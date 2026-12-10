@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 
-export const releaseAssets = ['Assimilate.exe','Assimilate-darwin-arm64.zip','Assimilate-darwin-x64.zip','Assimilate-linux-arm64.tar.gz','Assimilate-linux-x64.tar.gz','Assimilate-desktop.exe','Assimilate-desktop-darwin-arm64.zip','Assimilate-desktop-darwin-x64.zip','Assimilate-desktop-linux-arm64.tar.gz','Assimilate-desktop-linux-x64.tar.gz','Borg-browser.zip'];
+export const releaseAssets = ['Assimilate-win32-x64.exe','Assimilate-darwin-arm64.zip','Assimilate-darwin-x64.zip','Assimilate-linux-arm64.tar.gz','Assimilate-linux-x64.tar.gz','Assimilate-desktop-win32-x64.exe','Assimilate-desktop-darwin-arm64.zip','Assimilate-desktop-darwin-x64.zip','Assimilate-desktop-linux-arm64.tar.gz','Assimilate-desktop-linux-x64.tar.gz','Borg-browser.zip'];
 export function compareVersions(a,b) {
   if(!/^\d+\.\d+\.\d+$/.test(a)||!/^\d+\.\d+\.\d+$/.test(b))throw new Error('Expected major.minor.patch versions.');
   const left=a.split('.').map(Number),right=b.split('.').map(Number);
@@ -21,15 +21,15 @@ Download the installer for your laptop from **Assets** below:
 
 | System | Download |
 | --- | --- |
-| Windows 10/11 (64-bit) | **Assimilate.exe** |
+| Windows 10/11 (64-bit) | **Assimilate-win32-x64.exe** |
 | macOS | Apple Silicon: **Assimilate-darwin-arm64.zip** · Intel: **Assimilate-darwin-x64.zip** |
 | Linux | Intel/AMD: **Assimilate-linux-x64.tar.gz** · ARM: **Assimilate-linux-arm64.tar.gz** |
 
-For a dedicated window with optional Emacs bindings, choose **Borg Desktop**:
+For a dedicated window with optional Emacs navigation, choose **Borg Desktop**:
 
 | System | Additional desktop installer |
 | --- | --- |
-| Windows 10/11 (64-bit) | **Assimilate-desktop.exe** |
+| Windows 10/11 (64-bit) | **Assimilate-desktop-win32-x64.exe** |
 | macOS | Apple Silicon: **Assimilate-desktop-darwin-arm64.zip** · Intel: **Assimilate-desktop-darwin-x64.zip** |
 | Linux | Intel/AMD: **Assimilate-desktop-linux-x64.tar.gz** · ARM: **Assimilate-desktop-linux-arm64.tar.gz** |
 
@@ -40,7 +40,7 @@ document folder to use your existing notes; no conversion is needed.
 Choose one installer. The macOS and Linux alternatives contain runtimes for
 different processors; they are not extra setup steps.
 
-For Windows, run Assimilate.exe. For macOS/Linux, extract the archive and run
+For Windows, run Assimilate-win32-x64.exe. For macOS/Linux, extract the archive and run
 Assimilate.command or ./assimilate. You do not need the Source code downloads.
 
 **Updating:** wait for “Saved locally”, close Borg's desktop window and browser tabs, and rerun

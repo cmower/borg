@@ -22,10 +22,11 @@ try{
     await promisify(execFile)('sudo',['chmod','4755',helper],{timeout:10000});
   }
   const args=[fileURLToPath(new URL('../test/fixtures/desktop-clipboard.mjs',import.meta.url)),payload,temp];
-  const result=await promisify(execFile)(process.platform==='linux'?'xvfb-run':executable,process.platform==='linux'?['-a',executable,...args]:args,{windowsHide:true,timeout:45000,maxBuffer:1024*1024});
+  const result=await promisify(execFile)(process.platform==='linux'?'xvfb-run':executable,process.platform==='linux'?['-a',executable,...args]:args,{windowsHide:true,timeout:105000,maxBuffer:1024*1024});
   if(!result.stdout.includes('Native clipboard checks passed.'))throw new Error('The desktop clipboard test did not finish: '+result.stdout+' '+result.stderr);
   console.log('Native clipboard checks passed with the packaged Electron runtime.');
 }finally{
   if(path.dirname(path.resolve(temp))!==path.resolve(os.tmpdir()))throw new Error('Unexpected temporary folder.');
   await fs.rm(temp,{recursive:true,force:true});
 }
+

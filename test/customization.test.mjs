@@ -6,7 +6,7 @@ import path from 'node:path';
 import {getSchema} from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {EditorState,NodeSelection,TextSelection} from '@tiptap/pm/state';
-import {history,undo} from '@tiptap/pm/history';
+import {history} from '@tiptap/pm/history';
 import {Timestamp,DateHeading,insertDateHeading} from '../src/note-tools.mjs';
 import {emacsAction} from '../src/emacs.mjs';
 import {defaultSettings,validateSettings,themeVariables} from '../lib/settings.mjs';
@@ -34,15 +34,14 @@ test('timestamp insertion differentiates paragraph starts from inline positions 
     assert.equal(tr.docChanged,heading);if(!heading)assert.equal(inline[0].type,'timestamp');
   }
 });
-test('Emacs movement, mark, rich kill/yank, Unicode deletion and undo operate on editor state',()=>{
+test('Emacs movement and mark respect Unicode and non-text blocks',()=>{
   let s=state('hello world'),storage={mark:null};const run=key=>emacsAction(s,key,storage,tr=>{s=s.apply(tr);});
   run('word-right');assert.equal(s.selection.head,6);run('end');assert.equal(s.selection.head,12);run('start');assert.equal(s.selection.head,1);
-  run('mark');run('word-right');assert.equal(s.selection.from,1);assert.equal(s.selection.to,6);run('cut');assert.equal(s.doc.textContent,' world');run('yank');assert.equal(s.doc.textContent,'hello world');
-  run('kill');assert.equal(s.doc.textContent,'hello');run('yank');assert.equal(s.doc.textContent,'hello world');
-  s=state('😀é',1);storage.mark=null;run('forward');assert.equal(s.selection.head,3);run('backspace');assert.equal(s.doc.textContent,'é');assert.equal(undo(s,tr=>{s=s.apply(tr);}),true);assert.equal(s.doc.textContent,'😀é');
-  s=state('After date',1);s=s.apply(insertDateHeading(s.tr,'2026-12-09'));const withDate=s.doc;s=s.apply(s.tr.setSelection(NodeSelection.create(s.doc,0)));run('forward');assert.equal(s.selection.$from.parent.type.name,'paragraph');
-  s=s.apply(s.tr.setSelection(NodeSelection.create(s.doc,0)));run('delete');assert.equal(s.doc.child(0).type.name,'paragraph');s.doc.check();run('yank');assert.deepEqual(s.doc.toJSON(),withDate.toJSON());
+  run('mark');run('word-right');assert.equal(s.selection.from,1);assert.equal(s.selection.to,6);run('cancel');assert.equal(s.selection.empty,true);
+  s=state('😀é',1);storage.mark=null;run('forward');assert.equal(s.selection.head,3);run('backward');assert.equal(s.selection.head,1);
+  s=state('After date',1);s=s.apply(insertDateHeading(s.tr,'2026-12-09'));s=s.apply(s.tr.setSelection(NodeSelection.create(s.doc,0)));run('forward');assert.equal(s.selection.$from.parent.type.name,'paragraph');s.doc.check();
 });
+
 test('image cropping stays in bounds and document validation rejects unsafe styling',()=>{
   for(const corner of ['nw','ne','sw','se'])for(const n of [-200,20,200])assert.ok(validCrop(cropCorner({...fullCrop},corner,n,-n)));
   const doc=newDocument();doc.sections[0].body.content=[{type:'image',attrs:{src:'/assets-local/'+'a'.repeat(64)+'.png',crop:{x:10,y:20,width:80,height:60},borderWidth:3,borderColor:'#123456',cornerRadius:15}}];validateDocument(doc);
