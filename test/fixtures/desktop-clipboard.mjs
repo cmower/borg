@@ -51,6 +51,9 @@ app.whenReady().then(async()=>{
     stage='opening the editor with navigation '+(emacs?'enabled':'disabled');
     const {workspace}=await api('/api/documents');await api('/api/workspace','PUT',{workspace:{...workspace,settings:{...workspace.settings,emacs}},revision:workspace.revision});
     const doc=await api('/api/documents','POST',{title:'Clipboard '+emacs});
+    // Force a new renderer bootstrap so each mode reads its new library settings.
+    // Changing only the document hash can reuse the previous React settings.
+    await window.loadURL('about:blank');
     await window.loadURL(base+'#document='+encodeURIComponent(doc.id));window.show();window.focus();wc.focus();
     await until(()=>js(`!!document.querySelector('.tiptap[contenteditable="true"]')`),'Editor did not load');
     await focusEnd();
