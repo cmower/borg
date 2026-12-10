@@ -56,6 +56,9 @@ app.whenReady().then(async()=>{
     await window.loadURL('about:blank');
     await window.loadURL(base+'#document='+encodeURIComponent(doc.id));window.show();window.focus();wc.focus();
     await until(()=>js(`!!document.querySelector('.tiptap[contenteditable="true"]')`),'Editor did not load');
+    window.focus();wc.focus();
+    await until(()=>js('document.hasFocus()'),'The editor window did not gain focus');
+    await js(`window.clipboardEvents=[];for(const type of ['keydown','paste','copy','cut'])document.addEventListener(type,event=>window.clipboardEvents.push({type,key:event.key,ctrl:event.ctrlKey,meta:event.metaKey,target:event.target?.className,types:[...(event.clipboardData?.types||[])],text:event.clipboardData?.getData('text/plain'),html:event.clipboardData?.getData('text/html')}),true);`);
     await focusEnd();
     stage='pasting formatted text with navigation '+emacs;
     await clipboard.write([new ClipboardItem({'text/plain':'Clipboard heading\n- Example list','text/html':'<p><strong>Clipboard heading</strong></p><ul><li>Example list</li></ul>'})]);
@@ -82,4 +85,4 @@ app.whenReady().then(async()=>{
   }
   window.destroy();await command('--stop');clearTimeout(timeout);
   console.log('Native clipboard checks passed.');app.exit(0);
-}).catch(async error=>{console.error('Native clipboard test failed while '+stage,error);window?.destroy();try{await command?.('--stop');}catch{}clearTimeout(timeout);app.exit(1);});
+}).catch(async error=>{console.error('Native clipboard test failed while '+stage,error);if(window&&!window.isDestroyed())try{console.error('Editor diagnostics:',JSON.stringify(await window.webContents.executeJavaScript(`({focus:document.hasFocus(),active:document.activeElement?.outerHTML?.slice(0,1500),editors:[...document.querySelectorAll('.tiptap')].map(node=>node.innerHTML),events:window.clipboardEvents})`)));console.error('Clipboard text:',await clipboard.readText());}catch{}window?.destroy();try{await command?.('--stop');}catch{}clearTimeout(timeout);app.exit(1);});
