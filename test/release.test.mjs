@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {compareVersions,releaseNotes,verifyAssets,releaseAssets} from '../scripts/release.mjs';
+import {compareVersions,releaseNotes,verifyAssets,releaseAssets,stagingTag,verifyStaging,targetAssets,oldInstallerAssets} from '../scripts/release.mjs';
 
 test('release notes include unreleased versions and the correct platform downloads',()=>{
   const log='# Changelog\n\n## 0.3.0\n\n- Quick capture.\n\n## 0.2.0\n\n- Repeating tasks.\n\n## 0.1.0\n\n- Initial release.\n';
@@ -20,4 +20,20 @@ test('release publication requires both installer editions, the browser archive 
   for(const name of releaseAssets){await fs.writeFile(path.join(dir,name),name);await fs.writeFile(path.join(dir,name+'.sha256'),createHash('sha256').update(name).digest('hex')+'  '+name+'\n');}
   assert.equal((await verifyAssets(dir)).length,releaseAssets.length*2);
   await fs.writeFile(path.join(dir,releaseAssets[0]),'changed');await assert.rejects(()=>verifyAssets(dir),/Checksum mismatch/);
+});
+
+test('draft uploads stay bound to the exact workflow commit and approved platform files',()=>{
+  const sha='a'.repeat(40),draft={tagName:'borg-build-123',isDraft:true,targetCommitish:sha};
+  assert.equal(stagingTag('123'),'borg-build-123');verifyStaging(draft,sha,'123');
+  assert.throws(()=>stagingTag('../bad'));assert.throws(()=>verifyStaging({...draft,isDraft:false},sha,'123'));
+  assert.throws(()=>verifyStaging(draft,'b'.repeat(40),'123'));assert.throws(()=>verifyStaging(draft,sha,'456'));
+  assert.deepEqual(targetAssets('browser'),['Borg-browser.zip']);assert.deepEqual(targetAssets('win32-x64'),['Assimilate-win32-x64.exe','Assimilate-desktop-win32-x64.exe']);
+  assert.throws(()=>targetAssets('../other'));assert.deepEqual(['win32-x64','darwin-arm64','darwin-x64','linux-arm64','linux-x64','browser'].flatMap(targetAssets).sort(),[...releaseAssets].sort());
+});
+
+test('installer retention keeps the newest three releases, draft assets and unrelated files',()=>{
+  const releases=['v1.0.0','v2.1.2','v2.2.0','v2.1.1','v2.1.0'].map((tag_name,i)=>({tag_name,draft:false,assets:[{id:i,name:'Borg-browser.zip'},{id:i+20,name:'release-guide.pdf'},{id:i+40,name:'Assimilate.exe'}]}));
+  releases.push({tag_name:'v3.0.0',draft:true,assets:[{id:100,name:'Borg-browser.zip'}]});
+  const old=oldInstallerAssets(releases);assert.deepEqual(new Set(old.map(a=>a.tag)),new Set(['v1.0.0','v2.1.0']));
+  assert.equal(old.length,4);assert.ok(!old.some(a=>a.name==='release-guide.pdf'||a.id===100));
 });

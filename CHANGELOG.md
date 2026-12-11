@@ -2,6 +2,8 @@
 
 ## 2.2.0
 
+- Stage tested installers directly in a draft GitHub release to avoid duplicate Actions artifact storage. Publish only after every platform succeeds and all checksums are verified. Retain installer downloads for the latest three releases, preserving older release notes and Git tags.
+
 - Add a Templates workspace for reusable nested section outlines, text and date variables, and relative deadlines or scheduled dates. Include an editable procurement example and a live insertion preview. Right-click a section + to choose a template; each insertion creates ordinary independent sections and supports structural undo. Keep templates in the local library and ZIP backups across all editions.
 - Add native desktop right-click editing menus with spelling suggestions and Add to dictionary. Preserve Borg’s custom menus for sections, documents and tables.
 - Move the document-level add button beside the title. Put document details, fold controls and exports in a compact menu, remove “Expand to read”, and reduce section spacing.

@@ -6,8 +6,36 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: borg-installers
+  cancel-in-progress: false
 jobs:
+  prepare:
+    name: Prepare draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      publish: ${{ steps.prepare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs prepare
+      - name: Remove redundant temporary installer artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release.mjs clean-artifacts
   package:
+    needs: prepare
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -70,13 +98,16 @@ jobs:
         env:
           BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
         run: node scripts/test-unix-installer.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Assimilate-${{ matrix.target }}
-          path: release/*
-          if-no-files-found: error
-          retention-days: 30
+      - name: Stage verified installers in the draft release
+        if: needs.prepare.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BORG_RELEASE_TARGET: ${{ matrix.target }}
+        run: node scripts/release.mjs upload
   browser:
+    needs: prepare
+    permissions:
+      contents: write
     name: Build browser edition
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -90,37 +121,25 @@ jobs:
       - run: node --test test/browser-storage.test.mjs experiments/local-notes/test.mjs
       - run: pnpm run build:web
       - run: pnpm run package:web
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Borg-browser
-          path: release/Borg-browser.zip*
-          if-no-files-found: error
-          retention-days: 30
+      - name: Stage the verified browser edition in the draft release
+        if: needs.prepare.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BORG_RELEASE_TARGET: browser
+        run: node scripts/release.mjs upload
   release:
     name: Publish GitHub release
-    needs: [package, browser]
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [prepare, package, browser]
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
-    concurrency:
-      group: borg-releases
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24.23.0'
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: Assimilate-*
-          path: release-assets
-          merge-multiple: true
-      - uses: actions/download-artifact@v4
-        with:
-          name: Borg-browser
-          path: release-assets
       - name: Verify installers and publish a new version
         env:
           GH_TOKEN: ${{ github.token }}

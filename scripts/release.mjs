@@ -61,9 +61,9 @@ requires the installed app. This release does not deploy a public website.
 ${changes}
 `;
 }
-export async function verifyAssets(directory) {
+export async function verifyAssets(directory,names=releaseAssets) {
   const files=[];
-  for(const name of releaseAssets){
+  for(const name of names){
     const filename=path.join(directory,name),checksum=filename+'.sha256';
     const expected=(await fs.readFile(checksum,'utf8')).trim().split(/\s+/);
     const actual=createHash('sha256').update(await fs.readFile(filename)).digest('hex');
@@ -73,28 +73,78 @@ export async function verifyAssets(directory) {
   return files;
 }
 
-async function publish() {
-  if(process.env.CI!=='true'||!process.env.GITHUB_REPOSITORY||!process.env.GH_TOKEN)throw new Error('Publish through the installer workflow.');
+export function stagingTag(runId){
+  if(!/^\d+$/.test(runId||''))throw new Error('Missing workflow run ID.');
+  return 'borg-build-'+runId;
+}
+export function verifyStaging(draft,sha,runId){
+  if(!draft.isDraft||draft.tagName!==stagingTag(runId)||draft.targetCommitish!==sha)throw new Error('The staged release belongs to a different build or is already published.');
+}
+export function targetAssets(target){
+  if(target==='browser')return ['Borg-browser.zip'];
+  const extension={'win32-x64':'exe','darwin-arm64':'zip','darwin-x64':'zip','linux-arm64':'tar.gz','linux-x64':'tar.gz'}[target];
+  if(!extension)throw new Error('Unknown installer target.');
+  return ['Assimilate-'+target+'.'+extension,'Assimilate-desktop-'+target+'.'+extension];
+}
+export function oldInstallerAssets(releases,keep=3){
+  const published=releases.filter(r=>!r.draft&&!r.prerelease&&/^v\d+\.\d+\.\d+$/.test(r.tag_name)).sort((a,b)=>compareVersions(b.tag_name.slice(1),a.tag_name.slice(1)));
+  const known=new Set([...releaseAssets,'Assimilate.exe','Assimilate-desktop.exe'].flatMap(name=>[name,name+'.sha256']));
+  return published.slice(keep).flatMap(release=>(release.assets||[]).filter(asset=>known.has(asset.name)).map(asset=>({id:asset.id,name:asset.name,tag:release.tag_name})));
+}
+
+async function releaseCommand(mode){
+  const env=process.env;
+  if(env.CI!=='true'||!env.GITHUB_REPOSITORY||!env.GH_TOKEN)throw new Error('Use the installer workflow.');
   const {version}=JSON.parse(await fs.readFile('package.json','utf8'));compareVersions(version,version);
-  const tag='v'+version,sha=process.env.GITHUB_SHA;
+  const tag='v'+version,sha=env.GITHUB_SHA,stage=stagingTag(env.GITHUB_RUN_ID),repo=env.GITHUB_REPOSITORY;
   if(!/^[a-f0-9]{40}$/.test(sha||''))throw new Error('Missing build commit.');
-  if(process.env.GITHUB_REF!=='refs/heads/main'&&process.env.GITHUB_REF!=='refs/tags/'+tag)throw new Error('Release must come from main or the matching version tag.');
-  const gh=(...args)=>execFileSync('gh',[...args,'--repo',process.env.GITHUB_REPOSITORY],{encoding:'utf8',stdio:['ignore','pipe','inherit']}).trim();
-  const releases=JSON.parse(gh('release','list','--limit','100','--json','tagName,isDraft'));
-  const existing=releases.find(r=>r.tagName===tag);
-  if(existing&&!existing.isDraft){console.log(tag+' is already published; existing downloads are unchanged.');return;}
+  const gh=(...args)=>execFileSync('gh',[...args,'--repo',repo],{encoding:'utf8',stdio:['ignore','pipe','inherit']}).trim();
+  const api=(route,...args)=>execFileSync('gh',['api','repos/'+repo+'/'+route,...args],{encoding:'utf8',maxBuffer:32*1024*1024,stdio:['ignore','pipe','inherit']}).trim();
+  const list=()=>JSON.parse(gh('release','list','--limit','100','--json','tagName,isDraft'));
+  const draft=()=>{const value=JSON.parse(gh('release','view',stage,'--json','tagName,isDraft,targetCommitish,databaseId'));verifyStaging(value,sha,env.GITHUB_RUN_ID);return value;};
+  const allowed=env.GITHUB_REF==='refs/heads/main'||env.GITHUB_REF==='refs/tags/'+tag;
+  if(mode==='prepare'){
+    const releases=list(),published=releases.find(r=>r.tagName===tag&&!r.isDraft);
+    const publish=allowed&&!published;
+    if(publish){
+      if(!releases.some(r=>r.tagName===stage))gh('release','create',stage,'--target',sha,'--title','Borg '+version+' · build '+env.GITHUB_RUN_ID,'--notes','Installers are being tested. This draft is not ready for installation.','--draft');
+      draft();
+    }
+    await fs.appendFile(env.GITHUB_OUTPUT,'publish='+publish+'\n');
+    console.log(publish?'Draft prepared for '+sha:'Build checks only; published downloads remain unchanged.');return;
+  }
+  if(mode==='clean-artifacts'){
+    if(!allowed)return;
+    // Only this workflow's redundant binary artifacts; retain logs and all source history.
+    const pages=JSON.parse(api('actions/artifacts?per_page=100','--paginate','--slurp'));
+    const names=new Set(['Borg-browser',...['win32-x64','darwin-arm64','darwin-x64','linux-arm64','linux-x64'].map(t=>'Assimilate-'+t)]);
+    const candidates=pages.flatMap(p=>p.artifacts).filter(a=>names.has(a.name)&&String(a.workflow_run?.id)!==env.GITHUB_RUN_ID);
+    for(const artifact of candidates){api('actions/artifacts/'+artifact.id,'--method','DELETE');console.log('Removed temporary build artifact '+artifact.name+' ('+artifact.id+').');}
+    return;
+  }
+  if(!allowed)throw new Error('Release must come from main or the matching version tag.');
+  const staged=draft();
+  if(mode==='upload'){
+    const assets=await verifyAssets('release',targetAssets(env.BORG_RELEASE_TARGET));
+    gh('release','upload',stage,...assets,'--clobber');console.log('Staged '+assets.length+' verified files.');return;
+  }
+  if(mode!=='publish')throw new Error('Unknown release command.');
+  const releases=list();
+  if(releases.some(r=>r.tagName===tag))throw new Error('A release already uses '+tag+'; it will not be overwritten.');
   const refs=execFileSync('git',['ls-remote','--tags','origin','refs/tags/'+tag,'refs/tags/'+tag+'^{}'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
   const tagRef=refs.find(r=>r.endsWith('^{}'))||refs[0];
   if(tagRef&&tagRef.split(/\s+/)[0]!==sha)throw new Error('The version tag points to a different commit; bump the version.');
-  if(existing){const draft=JSON.parse(gh('release','view',tag,'--json','targetCommitish'));if(draft.targetCommitish!==sha)throw new Error('Existing draft belongs to a different build.');}
+  await fs.mkdir('release-assets',{recursive:true});gh('release','download',stage,'--dir','release-assets','--clobber');
+  await verifyAssets('release-assets');
   const published=releases.filter(r=>!r.isDraft&&/^v\d+\.\d+\.\d+$/.test(r.tagName)).map(r=>r.tagName.slice(1)).sort(compareVersions);
   const previous=published.filter(v=>compareVersions(v,version)<0).at(-1);
-  const assets=await verifyAssets('release-assets'),notes=releaseNotes(await fs.readFile('CHANGELOG.md','utf8'),version,previous);
-  await fs.writeFile('release-notes.md',notes);
-  if(!existing)gh('release','create',tag,'--target',sha,'--title','Borg '+version,'--notes-file','release-notes.md','--draft');
-  gh('release','upload',tag,...assets,'--clobber');
-  const latest=!published.length||compareVersions(version,published.at(-1))>0;
-  gh('release','edit',tag,'--notes-file','release-notes.md','--draft=false','--latest='+latest);
+  const body=releaseNotes(await fs.readFile('CHANGELOG.md','utf8'),version,previous);
+  // Promote the exact tested draft; do not copy large installers a second time.
+  await fs.writeFile('release-update.json',JSON.stringify({tag_name:tag,target_commitish:sha,name:'Borg '+version,body,draft:false,make_latest:(!published.length||compareVersions(version,published.at(-1))>0)?'true':'false'}));
+  api('releases/'+staged.databaseId,'--method','PATCH','--input','release-update.json');
   console.log(gh('release','view',tag,'--json','url','--jq','.url'));
+  // Keep the latest three downloadable versions. Older release notes and Git tags stay.
+  const pages=JSON.parse(api('releases?per_page=100','--paginate','--slurp'));
+  for(const asset of oldInstallerAssets(pages.flat())){api('releases/assets/'+asset.id,'--method','DELETE');console.log('Removed older installer '+asset.tag+'/'+asset.name);}
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await publish();
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await releaseCommand(process.argv[2]||'publish');
