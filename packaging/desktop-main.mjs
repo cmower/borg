@@ -8,6 +8,7 @@ import {promisify} from 'node:util';
 import {randomUUID} from 'node:crypto';
 import {desktopURL,externalURL,readClipboardImageRequest} from './desktop-policy.mjs';
 import {preferencesDirectory} from './installation-paths.mjs';
+import {editingContextMenu} from './desktop-context-menu.mjs';
 
 const here=path.dirname(fileURLToPath(import.meta.url)),root=process.env.BORG_APP_ROOT||here;
 const settingsDir=preferencesDirectory(true);
@@ -33,6 +34,10 @@ else{
     window=new BrowserWindow({title:'Borg Desktop',width:1280,height:900,minWidth:700,minHeight:500,show:false,backgroundColor:'#ffffff',icon,
       webPreferences:{preload:path.join(here,'desktop-preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
     const wc=window.webContents;
+    wc.on('context-menu',(_event,params)=>{
+      const items=editingContextMenu(params,wc);
+      if(items.length)Menu.buildFromTemplate(items).popup({window});
+    });
     ipcMain.handle('borg:read-clipboard-image',event=>readClipboardImageRequest(event,wc,()=>clipboard.read()));
     window.on('closed',()=>{clearTimeout(closeTimer);window=null;});
     window.once('ready-to-show',()=>{window.show();window.focus();});

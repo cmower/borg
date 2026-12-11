@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0
+
+- Add a Templates workspace for reusable nested section outlines, text and date variables, and relative deadlines or scheduled dates. Include an editable procurement example and a live insertion preview. Right-click a section + to choose a template; each insertion creates ordinary independent sections and supports structural undo. Keep templates in the local library and ZIP backups across all editions.
+- Add native desktop right-click editing menus with spelling suggestions and Add to dictionary. Preserve Borg’s custom menus for sections, documents and tables.
+- Move the document-level add button beside the title. Put document details, fold controls and exports in a compact menu, remove “Expand to read”, and reduce section spacing.
+- Add justified text with automatic hyphenation and progressive pretty wrapping, retaining alignment in archived documents and PDF exports. Browser typography remains native and editable; it does not implement TeX’s paragraph-breaking algorithm.
+
 ## 2.1.2
 
 - Copy selected images as PNG data with Ctrl/Cmd+C, ready to paste into other image-capable apps or back into Borg. Preserve cropping, borders and rounded corners in the copied image in both browser and desktop editions.

@@ -9,6 +9,7 @@ import {Store} from '../lib/store.mjs';
 import {newDocument,section} from '../lib/model.mjs';
 import {directoryHandle} from './helpers/directory-handle.mjs';
 import {BrowserFileSystem} from '../src/browser/filesystem.mjs';
+import {procurementTemplate} from '../lib/templates.mjs';
 
 let temp,openLibrary;
 before(async()=>{
@@ -42,6 +43,10 @@ test('browser and desktop share documents, images, folders, history, archive, Tr
   const ws=(await api('/api/documents')).workspace;
   await api('/api/workspace','PUT',{workspace:{...ws,order:[created.id],pinned:[created.id],folders:[{id:'folder',name:'Work',parentId:''}],documentFolders:{[created.id]:'folder'}},revision:ws.revision});
   assert.equal((await desktop.workspace()).pinned[0],created.id);
+  const template=procurementTemplate(),beforeTemplates=await desktop.workspace();
+  await api('/api/workspace','PUT',{workspace:{...beforeTemplates,templates:[template]},revision:beforeTemplates.revision});
+  assert.deepEqual((await desktop.workspace()).templates,[template]);
+  assert.deepEqual((await api('/api/documents')).workspace.templates,[template]);
   const archived=await api('/api/archive/'+created.id,'POST',{archived:true,revision:saved.revision});
   await assert.rejects(api('/api/document/'+created.id,'PUT',{document:archived.document,revision:archived.revision}),/read-only/);
   const restored=await api('/api/archive/'+created.id,'POST',{archived:false,revision:archived.revision});

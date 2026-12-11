@@ -13,7 +13,7 @@ import {timestampLabel} from '../lib/note-tools.mjs';
 import {repeatLabel} from '../lib/recurrence.mjs';
 
 export function RichBody({ node, refs, documentId }) {
-  const attrs=node.attrs||{}, children=(node.content||[]).map((child,i)=><RichBody key={i} node={child} refs={refs} documentId={documentId}/>), aligned={textAlign:['left','right','center'].includes(attrs.textAlign)?attrs.textAlign:undefined};
+  const attrs=node.attrs||{}, children=(node.content||[]).map((child,i)=><RichBody key={i} node={child} refs={refs} documentId={documentId}/>), aligned={textAlign:['left','right','center','justify'].includes(attrs.textAlign)?attrs.textAlign:undefined};
   if(node.type==='text')return (node.marks||[]).reduce((text,mark,i)=>{
     const tags={bold:'strong',italic:'em',underline:'u',strike:'s',code:'code'};
     if(tags[mark.type])return React.createElement(tags[mark.type],{key:i},text);

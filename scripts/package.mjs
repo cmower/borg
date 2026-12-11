@@ -57,7 +57,7 @@ for(const name of ['dist','lib','docs']) await fs.cp(path.join(repo,name),path.j
 await fs.copyFile(path.join(repo,'server.mjs'),path.join(payload,'server.mjs'));
 await fs.copyFile(path.join(repo,'packaging','launcher.mjs'),path.join(payload,'launcher.mjs'));
 await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(payload,'validate-folder.mjs'));
-for(const name of ['desktop-policy.mjs','installation-paths.mjs',...(desktop?['desktop-main.mjs','desktop-preload.cjs']:[])])await fs.copyFile(path.join(repo,'packaging',name),path.join(payload,name));
+for(const name of ['desktop-policy.mjs','installation-paths.mjs',...(desktop?['desktop-main.mjs','desktop-preload.cjs','desktop-context-menu.mjs']:[])])await fs.copyFile(path.join(repo,'packaging',name),path.join(payload,name));
 await fs.copyFile(path.join(repo,'public','borg.ico'),path.join(payload,'borg.ico'));
 await fs.copyFile(path.join(repo,'README.md'),path.join(payload,'README.md'));
 await fs.writeFile(path.join(payload,'borg-package.json'),JSON.stringify({app:'borg',version,target,node:nodeVersion,edition:desktop?'desktop':'browser',...(desktop?{electron:electronVersion}:{})}));

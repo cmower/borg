@@ -27,6 +27,7 @@ app.whenReady().then(async()=>{
     },'The virtual desktop window manager did not start');
   }
   const {readClipboardImageRequest}=await import(pathToFileURL(path.join(payload,'desktop-policy.mjs')));
+  const {editingContextMenu}=await import(pathToFileURL(path.join(payload,'desktop-context-menu.mjs')));
   const owner={mainFrame:{}},event={sender:owner,senderFrame:owner.mainFrame};
   const png=nativeImage.createFromBitmap(Buffer.from([100,150,200,255]),{width:1,height:1}).toPNG();
   assert.ok(png.length);
@@ -89,6 +90,20 @@ app.whenReady().then(async()=>{
     await clipboard.write([new ClipboardItem({'text/plain':'Clipboard heading\n- Example list','text/html':'<p><strong>Clipboard heading</strong></p><ul><li>Example list</li></ul>'})]);
     await key('V');
     await until(()=>js(`document.querySelector('.tiptap strong')?.textContent==='Clipboard heading'&&document.querySelector('.tiptap li')?.textContent==='Example list'`),'Native paste lost text or formatting');
+    if(!emacs){
+      stage='checking the native editable context menu';
+      let context;
+      wc.once('context-menu',(_event,params)=>{context=params;});
+      await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+      const point=await js(`(()=>{const box=document.querySelector('.tiptap strong').getBoundingClientRect();return {x:Math.round(box.left+8),y:Math.round(box.top+box.height/2)};})()`);
+      wc.sendInputEvent({type:'mouseDown',button:'right',clickCount:1,...point});wc.sendInputEvent({type:'mouseUp',button:'right',clickCount:1,...point});
+      await until(()=>context,'Right-click did not produce an Electron context menu event');
+      assert.equal(context.isEditable,true);
+      const menu=Menu.buildFromTemplate(editingContextMenu(context,wc));
+      assert.ok(menu.items.some(item=>item.role==='paste'));
+      assert.ok(menu.items.some(item=>item.role==='copy'));
+      await focusEnd();
+    }
     if(emacs){
       stage='checking navigation and selection';
       // Paste may add a trailing empty paragraph. Exercise navigation in text.

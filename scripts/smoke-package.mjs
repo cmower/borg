@@ -18,7 +18,7 @@ try {
   if(marker.edition==='desktop'){
     const {electronExecutable}=await import('../packaging/desktop-policy.mjs');
     await fs.access(electronExecutable(path.join(payload,'desktop')));
-    for(const name of ['desktop-main.mjs','desktop-preload.cjs','desktop-policy.mjs','installation-paths.mjs'])await fs.access(path.join(payload,name));
+    for(const name of ['desktop-main.mjs','desktop-preload.cjs','desktop-policy.mjs','desktop-context-menu.mjs','installation-paths.mjs'])await fs.access(path.join(payload,name));
     assert.ok(marker.electron);
   }
   await command('--configure',data);
