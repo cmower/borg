@@ -1,0 +1,26 @@
+# Local checks and releases
+
+Use Node.js 22.12 or newer and pnpm 10.15.1. Install dependencies with
+`pnpm install --frozen-lockfile`. Run `pnpm run check` to test Borg and
+build both editions in memory without changing the running app.
+
+To run this check before each branch push, use
+`git config --local core.hooksPath .githooks` in your clone. If you use
+custom Git hooks, call `node scripts/check.mjs` from your existing pre-push
+hook instead. Ordinary pushes use no GitHub Actions runners.
+
+## Publishing
+
+1. Update the version in `package.json` and add its entry in `CHANGELOG.md`.
+2. Run the local checks and push the tested commit to `main`.
+3. In GitHub, open **Actions → Build installers → Run workflow** and select
+   `main`. A version already listed in Releases skips the builds.
+
+The workflow stages the static site and builds browser and desktop installers
+for each platform. Native package, upgrade and clipboard checks run on their
+target operating systems. The publishing job checks the uploaded files and
+their checksum pairs, tags the tested commit and keeps installer downloads
+for the three newest releases.
+
+If a job fails, choose **Re-run failed jobs** on that same run. This reuses
+the successful jobs and their draft. Starting another run creates a new draft.

@@ -1,8 +1,6 @@
 name: Build installers
+# Ordinary pushes are checked locally. Start a release from Actions on main.
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,12 +9,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    name: Prepare draft release
+    name: Prepare draft and browser edition
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
-      actions: write
     outputs:
       publish: ${{ steps.prepare.outputs.publish }}
     steps:
@@ -28,12 +26,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/release.mjs prepare
-      - name: Remove redundant temporary installer artifacts
+      - name: Build and package the static site
+        if: steps.prepare.outputs.publish == 'true'
+        run: |
+          npm install --global pnpm@10.15.1
+          pnpm install --frozen-lockfile
+          pnpm run build:web
+          pnpm run package:web
+      - name: Stage the verified browser edition in the draft release
+        if: steps.prepare.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release.mjs clean-artifacts
+          BORG_RELEASE_TARGET: browser
+        run: node scripts/release.mjs upload
   package:
     needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     permissions:
       contents: write
     strategy:
@@ -54,7 +62,6 @@ jobs:
           node-version: '24.23.0'
       - run: npm install --global pnpm@10.15.1
       - run: pnpm install --frozen-lockfile
-      - run: node --test test/*.test.mjs
       - run: node node_modules/vite/bin/vite.js build
       - id: package
         run: node scripts/package.mjs ${{ matrix.target }}
@@ -99,37 +106,13 @@ jobs:
           BORG_TEST_PAYLOAD: ${{ steps.desktop.outputs.payload }}
         run: node scripts/test-unix-installer.mjs
       - name: Stage verified installers in the draft release
-        if: needs.prepare.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BORG_RELEASE_TARGET: ${{ matrix.target }}
         run: node scripts/release.mjs upload
-  browser:
-    needs: prepare
-    permissions:
-      contents: write
-    name: Build browser edition
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.23.0'
-      - run: npm install --global pnpm@10.15.1
-      - run: pnpm install --frozen-lockfile
-      - run: node --test test/browser-storage.test.mjs experiments/local-notes/test.mjs
-      - run: pnpm run build:web
-      - run: pnpm run package:web
-      - name: Stage the verified browser edition in the draft release
-        if: needs.prepare.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BORG_RELEASE_TARGET: browser
-        run: node scripts/release.mjs upload
   release:
     name: Publish GitHub release
-    needs: [prepare, package, browser]
+    needs: [prepare, package]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

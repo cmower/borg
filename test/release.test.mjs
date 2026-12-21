@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {compareVersions,releaseNotes,verifyAssets,releaseAssets,stagingTag,verifyStaging,targetAssets,oldInstallerAssets} from '../scripts/release.mjs';
+import {compareVersions,releaseNotes,verifyAssets,verifyUploadedAssets,releaseAssets,stagingTag,verifyStaging,targetAssets,oldInstallerAssets} from '../scripts/release.mjs';
 
 test('release notes include unreleased versions and the correct platform downloads',()=>{
   const log='# Changelog\n\n## 0.3.0\n\n- Quick capture.\n\n## 0.2.0\n\n- Repeating tasks.\n\n## 0.1.0\n\n- Initial release.\n';
@@ -20,6 +20,18 @@ test('release publication requires both installer editions, the browser archive 
   for(const name of releaseAssets){await fs.writeFile(path.join(dir,name),name);await fs.writeFile(path.join(dir,name+'.sha256'),createHash('sha256').update(name).digest('hex')+'  '+name+'\n');}
   assert.equal((await verifyAssets(dir)).length,releaseAssets.length*2);
   await fs.writeFile(path.join(dir,releaseAssets[0]),'changed');await assert.rejects(()=>verifyAssets(dir),/Checksum mismatch/);
+});
+
+test('server digests must match every staged checksum by name before publication',()=>{
+  const sha=value=>createHash('sha256').update(value).digest('hex');
+  const file=(name,contents)=>({name,size:contents.length,state:'uploaded',digest:'sha256:'+sha(contents)});
+  const assets=releaseAssets.flatMap(name=>[file(name,name),file(name+'.sha256',sha(name)+'  '+name+'\n')]);
+  verifyUploadedAssets(assets.slice().reverse());
+  for(const patch of [{name:'other.zip'},{name:assets[1].name},{size:0},{state:'starter'},{digest:null},{digest:'sha256:'+sha('changed')}]){
+    assert.throws(()=>verifyUploadedAssets([{...assets[0],...patch},...assets.slice(1)]));
+  }
+  assert.throws(()=>verifyUploadedAssets(assets.slice(1)));
+  assert.throws(()=>verifyUploadedAssets([...assets,file('extra','extra')]));
 });
 
 test('draft uploads stay bound to the exact workflow commit and approved platform files',()=>{

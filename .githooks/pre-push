@@ -1,0 +1,12 @@
+#!/bin/sh
+# Check once per branch push. Tags and branch deletions need no rebuild.
+while read -r source sha destination old_sha; do
+  case "$destination" in
+    refs/heads/*)
+      if [ "$source" != "(delete)" ]; then
+        exec node scripts/check.mjs </dev/null
+      fi
+      ;;
+  esac
+done
+exit 0

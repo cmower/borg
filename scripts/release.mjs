@@ -73,6 +73,23 @@ export async function verifyAssets(directory,names=releaseAssets) {
   return files;
 }
 
+// Each runner verifies its own bytes before upload. GitHub also hashes the
+// uploaded files. Check the exact checksum file for each server-side digest
+// without downloading every installer a second time on the publishing runner.
+export function verifyUploadedAssets(assets) {
+  const byName=new Map(assets.map(asset=>[asset.name,asset]));
+  if(assets.length!==releaseAssets.length*2||byName.size!==assets.length)throw new Error('Unexpected release file count or duplicate names.');
+  function digest(name){
+    const file=byName.get(name);
+    if(file?.state!=='uploaded'||!file.size||!/^sha256:[a-f0-9]{64}$/.test(file.digest))throw new Error('Missing or incomplete upload: '+name);
+    return file.digest.slice(7);
+  }
+  for(const name of releaseAssets){
+    const checksum=digest(name)+'  '+name+'\n';
+    if(createHash('sha256').update(checksum).digest('hex')!==digest(name+'.sha256'))throw new Error('Uploaded checksum mismatch: '+name);
+  }
+}
+
 export function stagingTag(runId){
   if(!/^\d+$/.test(runId||''))throw new Error('Missing workflow run ID.');
   return 'borg-build-'+runId;
@@ -102,27 +119,19 @@ async function releaseCommand(mode){
   const api=(route,...args)=>execFileSync('gh',['api','repos/'+repo+'/'+route,...args],{encoding:'utf8',maxBuffer:32*1024*1024,stdio:['ignore','pipe','inherit']}).trim();
   const list=()=>JSON.parse(gh('release','list','--limit','100','--json','tagName,isDraft'));
   const draft=()=>{const value=JSON.parse(gh('release','view',stage,'--json','tagName,isDraft,targetCommitish,databaseId'));verifyStaging(value,sha,env.GITHUB_RUN_ID);return value;};
-  const allowed=env.GITHUB_REF==='refs/heads/main'||env.GITHUB_REF==='refs/tags/'+tag;
+  if(env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw new Error('Run Build installers manually on main.');
   if(mode==='prepare'){
-    const releases=list(),published=releases.find(r=>r.tagName===tag&&!r.isDraft);
-    const publish=allowed&&!published;
+    const releases=list(),publish=!releases.some(r=>r.tagName===tag);
     if(publish){
+      // Fail before starting any native runners if release notes are missing.
+      releaseNotes(await fs.readFile('CHANGELOG.md','utf8'),version);
       if(!releases.some(r=>r.tagName===stage))gh('release','create',stage,'--target',sha,'--title','Borg '+version+' · build '+env.GITHUB_RUN_ID,'--notes','Installers are being tested. This draft is not ready for installation.','--draft');
       draft();
     }
     await fs.appendFile(env.GITHUB_OUTPUT,'publish='+publish+'\n');
-    console.log(publish?'Draft prepared for '+sha:'Build checks only; published downloads remain unchanged.');return;
-  }
-  if(mode==='clean-artifacts'){
-    if(!allowed)return;
-    // Only this workflow's redundant binary artifacts; retain logs and all source history.
-    const pages=JSON.parse(api('actions/artifacts?per_page=100','--paginate','--slurp'));
-    const names=new Set(['Borg-browser',...['win32-x64','darwin-arm64','darwin-x64','linux-arm64','linux-x64'].map(t=>'Assimilate-'+t)]);
-    const candidates=pages.flatMap(p=>p.artifacts).filter(a=>names.has(a.name)&&String(a.workflow_run?.id)!==env.GITHUB_RUN_ID);
-    for(const artifact of candidates){api('actions/artifacts/'+artifact.id,'--method','DELETE');console.log('Removed temporary build artifact '+artifact.name+' ('+artifact.id+').');}
+    console.log(publish?'Draft prepared for '+sha:tag+' already exists. Skipping all builds.');
     return;
   }
-  if(!allowed)throw new Error('Release must come from main or the matching version tag.');
   const staged=draft();
   if(mode==='upload'){
     const assets=await verifyAssets('release',targetAssets(env.BORG_RELEASE_TARGET));
@@ -134,8 +143,7 @@ async function releaseCommand(mode){
   const refs=execFileSync('git',['ls-remote','--tags','origin','refs/tags/'+tag,'refs/tags/'+tag+'^{}'],{encoding:'utf8'}).trim().split('\n').filter(Boolean);
   const tagRef=refs.find(r=>r.endsWith('^{}'))||refs[0];
   if(tagRef&&tagRef.split(/\s+/)[0]!==sha)throw new Error('The version tag points to a different commit; bump the version.');
-  await fs.mkdir('release-assets',{recursive:true});gh('release','download',stage,'--dir','release-assets','--clobber');
-  await verifyAssets('release-assets');
+  verifyUploadedAssets(JSON.parse(api('releases/'+staged.databaseId+'/assets?per_page=100')));
   const published=releases.filter(r=>!r.isDraft&&/^v\d+\.\d+\.\d+$/.test(r.tagName)).map(r=>r.tagName.slice(1)).sort(compareVersions);
   const previous=published.filter(v=>compareVersions(v,version)<0).at(-1);
   const body=releaseNotes(await fs.readFile('CHANGELOG.md','utf8'),version,previous);
