@@ -70,11 +70,18 @@ export function emacsAction(state,action,storage,dispatch,view){
 export const EmacsKeys=Extension.create({
   name:'emacsKeys',priority:1100,
   addStorage(){return {enabled:false,mark:null,goalX:null};},
-  addProseMirrorPlugins(){const storage=this.storage;return [new Plugin({
+  addProseMirrorPlugins(){const {storage,editor}=this;return [new Plugin({
     props:{handleKeyDown(view,event){
       if(!storage.enabled||event.isComposing||event.target?.closest?.('input,textarea,select'))return false;
       if((event.ctrlKey||event.metaKey)&&!event.altKey&&['c','x','v','z','y'].includes(event.key.toLowerCase()))storage.mark=null;
       const action=emacsKeyAction(event);
+      // Ctrl+B still moves back at a caret. With selected text it is the
+      // editor's Bold command, including selections made with Ctrl+Space.
+      const {selection}=view.state;
+      if(action==='backward'&&selection instanceof TextSelection&&!selection.empty){
+        storage.mark=null;
+        return editor.commands.toggleBold();
+      }
       if(!action)return false;return emacsAction(view.state,action,storage,tr=>view.dispatch(tr),view);
     },handleDOMEvents:{blur(){storage.mark=null;storage.goalX=null;return false;},mousedown(){storage.mark=null;return false;}}},
     state:{init:()=>null,apply(tr){

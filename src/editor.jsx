@@ -11,7 +11,7 @@ import {TaskList,TaskItem,Timestamp,DateHeading} from './note-tools.mjs';
 import {TimestampPicker} from './timestamp-picker';
 import {BorgBulletList} from './list-input.mjs';
 import {ListDeleteBoundary} from './list-delete.mjs';
-import {copyRichSelection,desktopClipboardImage,pastedImageFiles} from './clipboard.mjs';
+import {cleanPastedColours,copyRichSelection,desktopClipboardImage,pastedImageFiles} from './clipboard.mjs';
 import TextAlign from '@tiptap/extension-text-align';
 import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
@@ -101,6 +101,7 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
         const files = [...(event.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
         if (files.length) { event.preventDefault(); const pos = view.posAtCoords({ left: event.clientX, top: event.clientY }); if (pos) editor.commands.setTextSelection(pos.pos); insertFiles(editor, files); return true; } return false;
       },
+      transformPasted: cleanPastedColours,
       transformPastedHTML(html) {
         const doc = new DOMParser().parseFromString(html, 'text/html');
         doc.querySelectorAll('img').forEach(img => { if (!/^\/assets-local\/[a-f0-9]{64}\.(png|jpg|gif|webp)$/.test(img.getAttribute('src') || '')) { img.remove(); latest.current.onError('To paste a web image, use “Copy image” on the website, or save and drop the image here.'); } });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1
+
+- Ctrl+B toggles bold on selected text in Borg Desktop, including when Emacs navigation is enabled. With Emacs navigation on and no selection, it still moves back one character.
+- Keep the chosen colour when making text bold. Pasted styles with missing or unsupported colours now fall back to the default so saving can continue.
+- Use consistent line spacing when indenting and returning from nested bullets, checklists and numbered lists.
+
 ## 2.2.0
 
 - Stage tested installers directly in a draft GitHub release to avoid duplicate Actions artifact storage. Publish only after every platform succeeds and all checksums are verified. Retain installer downloads for the latest three releases, preserving older release notes and Git tags.

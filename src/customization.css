@@ -27,7 +27,7 @@ body,.main-shell{background:var(--page,#fff);color:var(--ink,#25384b)}
 .top-folded .topbar{height:36px}.top-folded .main-nav,.top-folded .quick-task-launch{display:none}
 .document-layout{grid-template-columns:minmax(0,var(--document-width,1100px)) 180px}
 .document{max-width:none;padding:36px 38px 0}
-.document-title,.agenda h1,.review-view h1,.tiptap strong,.tiptap h2,.tiptap h3{color:var(--ink)}
+.document-title,.agenda h1,.review-view h1,.tiptap h2,.tiptap h3{color:var(--ink)}
 .tiptap{font-size:var(--writing-size,15px);color:var(--ink)}
 .tiptap a{color:var(--blue)}
 .outline{padding-left:12px;padding-right:12px}.outline-section,[id^=reference-]{scroll-margin-top:145px}

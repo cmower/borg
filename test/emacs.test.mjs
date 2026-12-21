@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {getSchema} from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {EditorState,TextSelection} from '@tiptap/pm/state';
+import {toggleMark} from '@tiptap/pm/commands';
 import {EmacsKeys} from '../src/emacs.mjs';
 import {desktopClipboardImage,pastedImageFiles} from '../src/clipboard.mjs';
 import {readClipboardImageRequest} from '../packaging/desktop-policy.mjs';
@@ -10,12 +11,27 @@ import {readClipboardImageRequest} from '../packaging/desktop-policy.mjs';
 const schema=getSchema([StarterKit]);
 function fixture(){
   const storage=EmacsKeys.config.addStorage.call({});storage.enabled=true;
-  const plugins=EmacsKeys.config.addProseMirrorPlugins.call({storage});
+  const editor={commands:{toggleBold:()=>toggleMark(schema.marks.bold)(state,view.dispatch)}};
+  const plugins=EmacsKeys.config.addProseMirrorPlugins.call({storage,editor});
   let state=EditorState.create({doc:schema.node('doc',null,[schema.node('paragraph',null,schema.text('hello world'))]),plugins});
   const view={get state(){return state;},dispatch(tr){state=state.apply(tr);}};
   const key=(key,extra={})=>plugins[0].props.handleKeyDown(view,{key,ctrlKey:true,altKey:false,metaKey:false,shiftKey:false,target:{closest:()=>null},...extra});
   return {view,storage,key,plugin:plugins[0],select(from,to=from){view.dispatch(state.tr.setSelection(TextSelection.create(state.doc,from,to)));}};
 }
+test('Ctrl+B toggles bold for selected text and moves back at a caret',()=>{
+  const f=fixture();
+  f.select(7);f.key('b');assert.equal(f.view.state.selection.head,6);
+  f.select(6,1);
+  assert.equal(f.key('b'),true);
+  assert.ok(f.view.state.doc.rangeHasMark(1,6,schema.marks.bold));
+  assert.equal(f.view.state.doc.rangeHasMark(6,12,schema.marks.bold),false);
+  assert.equal(f.view.state.selection.head,1);
+  f.select(1);f.key(' ');f.key('f',{ctrlKey:false,altKey:true});
+  assert.equal(f.key('b'),true);assert.equal(f.storage.mark,null);
+  assert.equal(f.view.state.doc.rangeHasMark(1,6,schema.marks.bold),false);
+  f.storage.enabled=false;
+  assert.equal(f.key('b'),false);
+});
 test('Emacs navigation leaves native clipboard, undo/redo and deprecated editing shortcuts untouched',()=>{
   const f=fixture();f.select(1,6);const original=f.view.state;
   for(const key of ['c','x','v','y','z','k','w','d','h','/','_'])assert.equal(f.key(key),false,key+' must not be intercepted');

@@ -87,7 +87,9 @@ app.whenReady().then(async()=>{
     await js(`window.clipboardEvents=[];for(const type of ['keydown','paste','copy','cut'])document.addEventListener(type,event=>window.clipboardEvents.push({type,key:event.key,ctrl:event.ctrlKey,meta:event.metaKey,target:event.target?.className,types:[...(event.clipboardData?.types||[])],text:event.clipboardData?.getData('text/plain'),html:event.clipboardData?.getData('text/html')}),true);`);
     await focusEnd();
     stage='pasting formatted text with navigation '+emacs;
-    await clipboard.write([new ClipboardItem({'text/plain':'Clipboard heading\n- Example list','text/html':'<p><strong>Clipboard heading</strong></p><ul><li>Example list</li></ul>'})]);
+    const heading='<p><span style="color:#c63d3d"><strong>Clipboard heading</strong></span></p>';
+    const list='<ul><li><span style="font-size:14pt">Example list</span></li><li>Parent<ul><li>Child</li></ul></li><li>Last</li></ul>';
+    await clipboard.write([new ClipboardItem({'text/plain':'Clipboard heading\n- Example list\n- Parent\n  - Child\n- Last','text/html':heading+list})]);
     await key('V');
     await until(()=>js(`document.querySelector('.tiptap strong')?.textContent==='Clipboard heading'&&document.querySelector('.tiptap li')?.textContent==='Example list'`),'Native paste lost text or formatting');
     if(!emacs){
@@ -110,6 +112,17 @@ app.whenReady().then(async()=>{
       await js(`(()=>{const editor=document.querySelector('.tiptap');editor.focus();const text=editor.querySelector('strong').firstChild;getSelection().collapse(text,text.length);})()`);await key('A',['control']);await key('Space',['control']);await key('F',['control']);
       assert.equal(await js('getSelection().toString().length'),1,'Ctrl+Space and Ctrl+F select text');await key('G',['control']);
     }
+    stage='toggling bold on coloured text with navigation '+emacs;
+    await js(`(()=>{const node=document.querySelector('.tiptap');node.focus();const text=node.querySelector('strong').firstChild;getSelection().setBaseAndExtent(text,0,text,text.length);})()`);
+    await key('B');
+    await until(()=>js(`!document.querySelector('.tiptap strong')&&getSelection().toString()==='Clipboard heading'`),'The bold shortcut lost the selection or did not remove bold');
+    await key('B');
+    await until(()=>js(`document.querySelector('.tiptap strong')?.textContent==='Clipboard heading'`),'The bold shortcut did not restore bold');
+    assert.equal(await js(`getComputedStyle(document.querySelector('.tiptap strong')).color`),'rgb(198, 61, 61)');
+    const tops=await js(`Array.from(document.querySelectorAll('.tiptap li > p'),p=>p.getBoundingClientRect().top)`);
+    assert.equal(tops.length,4);
+    const gaps=tops.slice(1).map((top,i)=>top-tops[i]);
+    assert.ok(Math.max(...gaps)-Math.min(...gaps)<1,'Uneven nested list spacing: '+gaps);
     stage='copying and cutting through the standard shortcuts';
     await js(`(()=>{const node=document.querySelector('.tiptap');node.focus();const range=document.createRange();range.selectNodeContents(node);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);})()`);
     await clipboard.write([new ClipboardItem({'text/plain':'Copy sentinel'})]);

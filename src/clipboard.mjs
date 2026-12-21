@@ -1,7 +1,28 @@
 import {DOMSerializer,Fragment,Slice} from '@tiptap/pm/model';
 import {closeHistory} from '@tiptap/pm/history';
 import {timestampLabel} from '../lib/note-tools.mjs';
+import {validTextColour} from '../lib/text-colour.mjs';
 import {copyImageSelection} from './image-clipboard.mjs';
+
+// Tiptap reads a colour even from spans with unrelated styles (e.g. font-size).
+// Discard unusable ink before insertion, retaining other marks and list structure.
+export function cleanPastedColours(slice) {
+  function clean(fragment) {
+    const children=[];
+    fragment.forEach(node=>{
+      if(!node.isLeaf)node=node.copy(clean(node.content));
+      for(const mark of node.marks){
+        const type=mark.type.name;
+        if(!['textStyle','highlight'].includes(type)||validTextColour(mark.attrs.color))continue;
+        const marks=mark.removeFromSet(node.marks);
+        node=node.mark(type==='highlight'?mark.type.create().addToSet(marks):marks);
+      }
+      children.push(node);
+    });
+    return Fragment.fromArray(children);
+  }
+  return new Slice(clean(slice.content),slice.openStart,slice.openEnd);
+}
 
 export function selectionClipboardSlice(selection) {
   const slice=selection.content(),starts=[];
