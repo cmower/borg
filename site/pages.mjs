@@ -3,10 +3,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight,
   CircleCheck, Download, FileText, FolderOpen, HardDrive, Maximize2,
-  Square as CheckBox, Monitor, Pin, SquareCheck, WifiOff,
+  Square as CheckBox, Monitor, Pin, SquareCheck, Star, WifiOff,
 } from 'lucide-react';
 import {sampleLibrary} from '../src/browser/samples.mjs';
-import {reportIssueURL, releasesURL} from '../lib/project-links.mjs';
+import {repositoryURL, reportIssueURL, releasesURL} from '../lib/project-links.mjs';
 
 const icon = (svg,size=18) => renderToStaticMarkup(React.createElement(svg, {size, strokeWidth:1.8, 'aria-hidden':true}));
 const brand = `<a class="brand" href="/" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
@@ -14,7 +14,8 @@ const open = `<a class="btn primary" href="/open/">Open Borg</a>`;
 const demo = `<a class="text-link" href="/demo/">Try the demo ${icon(ChevronRight,19)}</a>`;
 const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Download']];
 const nav = links.map(([url,title])=>`<a href="${url}">${title}</a>`).join('');
-const header = `<header><div class="wrap">${brand}<nav>${nav}</nav></div></header>`;
+const star = `<a class="github-star" href="${repositoryURL}" target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub" title="Open Borg on GitHub to give it a star">${icon(Star,16)}<span>Star on GitHub</span></a>`;
+const header = home => `<header><div class="wrap">${brand}<nav>${nav}${home ? star : ''}</nav></div></header>`;
 const footer = `<footer><div class="wrap"><div class="byline"><span>Borg · Browser Org Mode</span><span>Created by <a href="https://cmower.github.io/" target="_blank" rel="noopener noreferrer">Christopher E. Mower</a></span></div><nav aria-label="Footer">
   <a href="/privacy/">Privacy</a><a href="/notices.txt">Licences</a>
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
@@ -35,7 +36,7 @@ function page(name, content, metaDescription=description) {
 <link rel="icon" href="/borg.svg"><link rel="stylesheet" href="/site.css">
 <script defer src="/site.js"></script>
 </head><body class="${home?'home':'guide'}">
-<a class="skip" href="#main">Skip to content</a>${header}
+<a class="skip" href="#main">Skip to content</a>${header(home)}
 <main id="main">${home ? content : `<article><a class="back" href="/">← Borg</a><h1>${name}</h1>${content}</article>`}</main>
 ${footer}</body></html>`;
 }

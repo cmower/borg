@@ -8,8 +8,8 @@ import {defaultSettings,themeVariables} from '../lib/settings.mjs';
 import {browserMode,desktopMode,appBase,preferences,request} from './client.mjs';
 import {createAutosave} from '../lib/autosave.mjs';
 import {portableDocumentJSON} from '../lib/portable.mjs';
-import {reportIssueURL} from '../lib/project-links.mjs';
-import {ArrowUpRight} from 'lucide-react';
+import {repositoryURL, reportIssueURL} from '../lib/project-links.mjs';
+import {ArrowUpRight, Star} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2, MoreHorizontal, GripVertical, Pin, Tags, BarChart3, FolderPlus, Zap, Move } from 'lucide-react';
@@ -408,9 +408,12 @@ function App({disconnect,demo=false,browserLibrary=false,startImport=false}) {
 
   return <SettingsContext.Provider value={workspace.settings||defaultSettings}><CodeApiContext.Provider value={api}><ReferenceContext.Provider value={current?referenceMap(current.document):{}}><div className={'app '+(!sidebar?'sidebar-hidden ':'')+(topFolded?'top-folded ':'')+((workspace.settings?.compact??true)?'compact-layout':'')}>
     <aside className="sidebar">
-      <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('documents');}}><img src={appBase+'borg.svg'} alt="Borg cyborg head"/><span>borg<span className="brand-dot">.</span><small>BROWSER ORG</small></span></a>
-
-
+      <div className="sidebar-brand">
+        <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('documents');}}><img src={appBase+'borg.svg'} alt="Borg cyborg head"/><span>borg<span className="brand-dot">.</span><small>BROWSER ORG</small></span></a>
+        <a className="github-star" href={repositoryURL} target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub" title="Open Borg on GitHub to give it a star">
+          <Star size={15} aria-hidden="true"/><span>Star on GitHub</span>
+        </a>
+      </div>
       <button className="search search-launcher" aria-label="Search documents" onClick={showSearch}><Search size={17}/><span>Find anything…</span></button>
       <div className="file-heading"><span>DOCUMENTS</span><div><button disabled={busy} aria-label="New folder" title="New folder" onClick={()=>setFolderEditing({parentId:''})}><FolderPlus size={17}/></button><button aria-label="New document" title="New document" onClick={()=>{setNewFolder('');setNewTitle('');}}><Plus size={18}/></button></div></div>
       <FolderLibrary documents={activeLibrary} workspace={workspace} storageKey={'borg-folders:'+(config?.root||'')} renderFile={renderFile} createFolder={parentId=>setFolderEditing({parentId})} editFolder={folder=>setFolderEditing({folder})} showMenu={showFolderMenu} dropTarget={dropTarget} busy={busy}/>

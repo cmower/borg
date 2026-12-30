@@ -7,7 +7,7 @@ import {notices} from '../scripts/notices.mjs';
 import {headers} from '../scripts/site-policy.mjs';
 import {completeBrowserFiles} from '../scripts/web-files.mjs';
 import {previewSite} from '../scripts/preview-site.mjs';
-import {releasesURL,reportIssueURL} from '../lib/project-links.mjs';
+import {repositoryURL,releasesURL,reportIssueURL} from '../lib/project-links.mjs';
 
 test('landing pages use local assets and keep the demo separate from the folder editor', () => {
   const contents=pages();
@@ -28,7 +28,8 @@ test('landing pages use local assets and keep the demo separate from the folder 
       destinations.push(url);
       return '';
     });
-    assert.deepEqual(destinations,[...(name==='download/index.html'?[releasesURL]:[]),'https://cmower.github.io/',reportIssueURL]);
+    const primaryLinks={'index.html':[repositoryURL],'download/index.html':[releasesURL]};
+    assert.deepEqual(destinations,[...(primaryLinks[name]||[]),'https://cmower.github.io/',reportIssueURL]);
     assert.doesNotMatch(local, /(?:href|src)="(?:https?:|\/\/)|<iframe|<form/i);
     assert.match(html, /name="referrer" content="no-referrer"/);
   }
@@ -56,6 +57,13 @@ test('notices credit Borg first and preserve only the licences for shipped code 
   assert.equal(source.match(/Copyright \(c\) Meta Platforms/g)?.length,1);
   assert.match(source,/SIL OPEN FONT LICENSE Version 1.1/);
   assert.doesNotMatch(source,/@vitejs|@babel|resvg|lucide-react/);
+});
+
+test('the home page offers a direct GitHub star link without third-party widgets',()=>{
+  assert.equal(repositoryURL,'https://github.com/cmower/borg');
+  const html=pages()['index.html'];
+  assert.match(html,/<a class="github-star" href="https:\/\/github\.com\/cmower\/borg" target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub"/);
+  assert.equal(html.match(/class="github-star"/g).length,1);
 });
 
 test('issue reporting links to the public GitHub chooser without a query or document hash',()=>{

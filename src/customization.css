@@ -6,7 +6,13 @@ body,.main-shell{background:var(--page,#fff);color:var(--ink,#25384b)}
 .help-modal .report-issue:hover,.help-modal .report-issue:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .sidebar-hidden{grid-template-columns:minmax(0,1fr)}
 .sidebar{background:var(--sidebar,#f0f6fd);color:var(--sidebar-ink,#405870);padding:18px 14px 12px;overflow:hidden;min-height:0}
-.sidebar .brand{padding:0 9px 15px;color:var(--sidebar-ink)}
+.sidebar-brand{display:flex;align-items:center;justify-content:space-between;gap:5px;padding-bottom:15px;container-type:inline-size;flex:none}
+.sidebar .sidebar-brand .brand{padding:0 0 0 5px;gap:9px;color:var(--sidebar-ink)}
+.sidebar .brand small{white-space:nowrap;letter-spacing:1.4px}
+.sidebar .github-star{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;background:var(--page);border:1px solid var(--line);border-radius:18px;padding:6px 7px;font-size:11px;font-weight:550;text-decoration:none;color:var(--ink)}
+.sidebar .github-star:hover,.sidebar .github-star:focus-visible{color:var(--blue);border-color:currentColor}
+.sidebar .github-star:hover svg,.sidebar .github-star:focus-visible svg{fill:var(--soft)}
+@container (max-width:255px){.github-star span{display:none}.sidebar .github-star{padding:8px}}
 .sidebar .search{margin:0 0 18px;background:var(--page);border-color:var(--line);color:var(--muted)}
 .sidebar .file-list{flex:1 1 180px;min-height:100px;overflow:auto}
 .sidebar .pinned-files{display:flex;flex-direction:column;max-height:30vh;flex:0 1 auto;min-height:30px;margin-bottom:10px}
