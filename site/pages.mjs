@@ -15,8 +15,8 @@ const demo = `<a class="text-link" href="/demo/">Try the demo ${icon(ChevronRigh
 const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Download']];
 const nav = links.map(([url,title])=>`<a href="${url}">${title}</a>`).join('');
 const header = `<header><div class="wrap">${brand}<nav>${nav}</nav></div></header>`;
-const footer = `<footer><div class="wrap"><span>Borg · Browser Org</span><nav aria-label="Footer">
-  <a href="/privacy/">Privacy</a><a href="/LICENSE.txt">MIT licence</a><a href="/notices.txt">Credits</a>
+const footer = `<footer><div class="wrap"><span>Borg by Christopher E. Mower</span><nav aria-label="Footer">
+  <a href="/privacy/">Privacy</a><a href="/notices.txt">Licences</a>
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
 </nav></div></footer>`;
 const title = 'Borg — Local notes, tasks and agenda in your browser';
@@ -77,7 +77,7 @@ function tour() {
 function home() {
   return page('',`<section class="intro">
     <h1>Notes and tasks, together.</h1>
-    <p>Borg is a free workspace for your notes and agenda.<br> Your files stay on your computer.</p>
+    <p>Edit your notes for free in your browser.<br> Borg saves them directly to a folder you choose on your computer.</p>
     <div class="actions">${open}${demo}</div>
   </section>
   ${tour()}`);

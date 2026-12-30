@@ -67,24 +67,10 @@ const require=createRequire(import.meta.url);
 let fflate=path.dirname(require.resolve('fflate'));
 while(!await fs.stat(path.join(fflate,'package.json')).catch(()=>null)) fflate=path.dirname(fflate);
 await fs.cp(fflate,path.join(payload,'node_modules','fflate'),{recursive:true});
-// Preserve attribution for bundled client code and the server's fflate dependency.
-const licenses=path.join(payload,'licenses');await fs.mkdir(licenses);
-const seen=new Set();
-async function collect(dir) {
-  for(const entry of await fs.readdir(dir,{withFileTypes:true})) {
-    if(entry.name.startsWith('.') && entry.name!=='.pnpm')continue;
-    const file=path.join(dir,entry.name);
-    if(!entry.isDirectory()&&!entry.isSymbolicLink())continue;
-    const real=await fs.realpath(file).catch(e=>{if(e.code==='ENOENT')return null;throw e;});if(!real||seen.has(real))continue;seen.add(real);
-    const manifest=await fs.readFile(path.join(real,'package.json'),'utf8').then(JSON.parse).catch(()=>null);
-    if(manifest?.name) {
-      for(const license of await fs.readdir(real)) if(/^(licen[cs]e|copying|notice)(\.|$)/i.test(license) && (await fs.stat(path.join(real,license))).isFile())
-        await fs.copyFile(path.join(real,license),path.join(licenses,`${manifest.name.replace(/[^\w.-]/g,'_')}-${manifest.version}-${license}`));
-      if(await fs.stat(path.join(real,'node_modules')).catch(()=>null))await collect(path.join(real,'node_modules'));
-    } else await collect(real);
-  }
-}
-await collect(path.join(repo,'node_modules'));
+// The client build carries its own notices. The server's copy of fflate
+// includes its licence in the package directory copied above.
+await fs.access(path.join(payload,'dist','notices.txt'));
+await fs.access(path.join(payload,'node_modules','fflate','LICENSE'));
 // Reuse the 256px PNG embedded in the Windows icon; macOS needs larger sizes.
 const ico=await fs.readFile(path.join(repo,'public','borg.ico'));
 const lastEntry=6+16*(ico.readUInt16LE(4)-1);

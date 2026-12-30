@@ -28,13 +28,11 @@ export async function buildSite({write=true}={}) {
   const html = Buffer.from(files['index.html']).toString();
   const site = {...pages(), 'borg.svg':files['borg.svg'],
     'site.js':await read('site/site.js'), 'site.css':await read('site/site.css')};
-  const notices=[];
   for (const [name,content] of Object.entries(await completeBrowserFiles(files))) {
     if (name.startsWith('assets/')) site['open/'+name]=content;
-    if (name.startsWith('licenses/')) notices.push(name.slice(9)+'\n\n'+Buffer.from(content).toString());
   }
   site['LICENSE.txt'] = files.LICENSE;
-  site['notices.txt'] = notices.sort().join('\n\n--------------------\n\n');
+  site['notices.txt'] = files['notices.txt'];
   site['Borg-browser.zip'] = zipSync(files,{level:6});
   for (const page of ['open','demo']) {
     site[page+'/index.html'] = html.replace('<html ',`<html data-borg-page="${page}" `)

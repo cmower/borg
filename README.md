@@ -1,10 +1,20 @@
 # Borg — Browser Org
 
-Borg is a local workspace for notes, outlines, tasks, and agendas, inspired by
-Emacs Org mode. Use it in your browser or as a desktop app. Your documents and
-images stay on your computer.
+Borg is a free workspace for notes, outlines, tasks and agendas, inspired by
+Emacs Org mode.
 
-## Download
+## Use Borg in your browser
+
+Open [borgmode.app](https://borgmode.app/) in desktop Chrome or Edge, select
+**Open Borg** and choose a folder on your computer. You can start with an empty
+folder or open your existing `.borg` files. Once you grant access, Borg reads
+and saves your documents and images directly in that folder. Borg never uploads
+your files. You don't need an account or an installation.
+
+You can also [try the demo](https://borgmode.app/demo/) without giving Borg
+access to a folder.
+
+## Download an installed edition
 
 Get the installer from the [latest GitHub release](https://github.com/cmower/borg/releases/latest),
 under **Assets**.

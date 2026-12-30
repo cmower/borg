@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {pages} from '../site/pages.mjs';
+import {notices} from '../scripts/notices.mjs';
 import {headers} from '../scripts/site-policy.mjs';
 import {completeBrowserFiles} from '../scripts/web-files.mjs';
 import {previewSite} from '../scripts/preview-site.mjs';
@@ -10,7 +13,10 @@ test('landing pages use local assets and keep the demo separate from the folder 
   const contents=pages();
   assert.match(contents['index.html'], /href="\/demo\/"/);
   assert.match(contents['index.html'], /href="\/open\/"/);
+  assert.match(contents['index.html'], /saves them directly to a folder/);
   for (const [name,html] of Object.entries(contents)) {
+    assert.match(html, /<footer>.*Christopher E\. Mower/);
+    assert.match(html, /href="\/notices\.txt">Licences<\/a>/);
     // Only deliberate clicks may leave the site. No remote scripts, images,
     // prefetches, dynamic query parameters or referrer data.
     const destinations=[];
@@ -25,6 +31,28 @@ test('landing pages use local assets and keep the demo separate from the folder 
   }
   assert.match(headers['Content-Security-Policy'],/connect-src 'none'/);
   assert.match(headers['Content-Security-Policy'],/frame-ancestors 'none'/);
+});
+
+test('notices credit Borg first and preserve only the licences for shipped code and assets', () => {
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const source=notices(root,[
+    {type:'chunk',modules:{
+      'node_modules/react/index.js':{renderedLength:100},
+      'node_modules/react-dom/client.js':{renderedLength:50},
+      'node_modules/@vitejs/plugin-react/index.js':{renderedLength:0},
+      'src/main.jsx':{renderedLength:80},
+    }},
+    {type:'asset',fileName:'assets/KaTeX_Main-Regular-abc.woff2',
+      originalFileNames:['node_modules/katex/dist/fonts/KaTeX_Main-Regular.woff2']},
+  ]);
+  const licence=readFileSync(new URL('../LICENSE',import.meta.url),'utf8').trim().replaceAll('\r\n','\n');
+  assert.ok(source.startsWith('Borg — Browser Org\n\n'+licence));
+  assert.match(source,/Christopher E\. Mower[\s\S]+Third-party software licences/);
+  assert.match(source,/react@\d/);
+  assert.match(source,/react-dom@\d/);
+  assert.equal(source.match(/Copyright \(c\) Meta Platforms/g)?.length,1);
+  assert.match(source,/SIL OPEN FONT LICENSE Version 1.1/);
+  assert.doesNotMatch(source,/@vitejs|@babel|resvg|lucide-react/);
 });
 
 test('issue reporting links to the public GitHub chooser without a query or document hash',()=>{

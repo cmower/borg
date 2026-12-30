@@ -1,5 +1,7 @@
 import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
+import {unzipSync} from 'fflate';
 import {build} from 'vite';
 import {buildSite} from './build-site.mjs';
 
@@ -13,4 +15,11 @@ if(tests.status!==0)process.exit(tests.status??1);
 console.log('Checking production build…');
 await build({mode:'production',build:{write:false}});
 console.log('Checking web build, self-hosted ZIP and demo site…');
-await buildSite({write:false});
+const site=await buildSite({write:false});
+const web=unzipSync(site['Borg-browser.zip']);
+const notices=Buffer.from(site['notices.txt']);
+assert.deepEqual(Buffer.from(web['notices.txt']),notices);
+const text=notices.toString();
+assert.match(text,/^Borg — Browser Org[\s\S]+Christopher E\. Mower[\s\S]+Third-party software licences/);
+for(const name of ['react','katex','lucide-react','@tiptap/core','fflate'])assert.ok(text.includes(name+'@'),name);
+assert.doesNotMatch(text,/@babel\/code-frame|@vitejs\/plugin-react|@resvg\/resvg-js/);
