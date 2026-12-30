@@ -13,7 +13,8 @@ test('landing pages use local assets and keep the demo separate from the folder 
   const contents=pages();
   assert.match(contents['index.html'], /href="\/demo\/"/);
   assert.match(contents['index.html'], /href="\/open\/"/);
-  assert.match(contents['index.html'], /saves them directly to a folder/);
+  assert.match(contents['index.html'], /saves them in a folder on your computer/);
+  assert.match(contents['index.html'], /No sign-up or installation required/);
   for (const [name,html] of Object.entries(contents)) {
     assert.match(html, /<footer>.*Christopher E\. Mower/);
     assert.match(html, /href="\/notices\.txt">Licences<\/a>/);

@@ -77,7 +77,7 @@ function tour() {
 function home() {
   return page('',`<section class="intro">
     <h1>Notes and tasks, together.</h1>
-    <p>Edit your notes for free in your browser.<br> Borg saves them directly to a folder you choose on your computer.</p>
+    <p>Edit notes in your browser. Borg saves them in a folder on your computer.<br> Free to use. No sign-up or installation required.</p>
     <div class="actions">${open}${demo}</div>
   </section>
   ${tour()}`);
