@@ -18,6 +18,13 @@ export async function browserDirectory(storage, create=false) {
 }
 
 const name='borg-local-folder-v1';
+// Check for folders saved before the site started skipping the introduction.
+// Listing databases first avoids creating one on a first visit.
+export async function hasSavedFolder() {
+  if (indexedDB.databases && !(await indexedDB.databases()).some(db=>db.name===name)) return false;
+  return Boolean(await connection('get'));
+}
+
 export async function connection(action, handle) {
   const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(name,1);req.onupgradeneeded=()=>req.result.createObjectStore('connection');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
   try { return await new Promise((resolve,reject)=>{

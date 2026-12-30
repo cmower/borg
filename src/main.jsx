@@ -466,6 +466,9 @@ function App({disconnect,demo=false,browserLibrary=false,startImport=false}) {
     {help&&<div className="modal-backdrop" onClick={()=>setHelp(false)}><div className="modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" onClick={e=>e.stopPropagation()}><button className="modal-close" aria-label="Close help" onClick={()=>setHelp(false)}><X/></button><img src={appBase+'borg.svg'} width="56" alt=""/><h2 id="help-title">Welcome to Borg.</h2>
       <p className="app-version">
         <span>Borg {config?.version||""}</span>
+        {browserMode&&document.documentElement.dataset.borgPage==='open'&&<a className="report-issue" href="/#home" target="_blank" rel="noopener noreferrer">
+          Homepage <ArrowUpRight size={15} aria-hidden="true"/>
+        </a>}
         <a className="report-issue" href={reportIssueURL} target="_blank" rel="noopener noreferrer">
           Report an issue <ArrowUpRight size={15} aria-hidden="true"/>
         </a>

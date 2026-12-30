@@ -9,7 +9,7 @@ import {sampleLibrary} from '../src/browser/samples.mjs';
 import {repositoryURL, reportIssueURL, releasesURL} from '../lib/project-links.mjs';
 
 const icon = (svg,size=18) => renderToStaticMarkup(React.createElement(svg, {size, strokeWidth:1.8, 'aria-hidden':true}));
-const brand = `<a class="brand" href="/" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
+const brand = `<a class="brand" href="/#home" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
 const open = `<a class="btn primary" href="/open/">Open Borg</a>`;
 const demo = `<a class="text-link" href="/demo/">Try the demo ${icon(ChevronRight,19)}</a>`;
 const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Download']];
@@ -37,10 +37,10 @@ function page(name, content, metaDescription=description) {
 <meta property="og:title" content="${label}"><meta property="og:type" content="website">
 <meta property="og:description" content="${metaDescription}">
 <link rel="icon" href="/borg.svg"><link rel="stylesheet" href="/site.css">
-<script defer src="/site.js"></script>
-</head><body class="${home?'home':'guide'}">
+${home ? '<script src="/site.js"></script>' : ''}
+</head><body ${home?'id="home" ':''}class="${home?'home':'guide'}">
 <a class="skip" href="#main">Skip to content</a>${header(home)}
-<main id="main">${home ? content : `<article><a class="back" href="/">← Borg</a><h1>${name}</h1>${content}</article>`}</main>
+<main id="main">${home ? content : `<article><a class="back" href="/#home">← Borg</a><h1>${name}</h1>${content}</article>`}</main>
 ${footer}</body></html>`;
 }
 
@@ -96,6 +96,7 @@ function guide() {
   <h2>Start your own library</h2>
   <p><strong>Firefox</strong> saves your library in this browser on this device. Choose <strong>Open browser library</strong> to start or <strong>Import files</strong> to bring in copies. Your originals stay unchanged. Return to the same web address in the same browser profile to reopen your library.</p>
   <p><strong>Desktop Chrome and Edge</strong> can edit files in a folder you choose. Close other copies of Borg using that folder first, then grant read and write access.</p>
+  <p>After your first visit, Borg opens your workspace automatically in the same browser profile. If your browser asks for folder access again, choose <strong>Reconnect</strong>. You can always visit the <a href="/#home">homepage</a> directly.</p>
   <ol>
   <li>Click the plus beside Documents to make a note. Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
   <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
@@ -109,6 +110,7 @@ function guide() {
 function privacy(){
   return page('Privacy',`<p class="lead">Borg has no sign-in, tracking scripts or advertising. The web editor works directly with files on your computer.</p>
   <h2>When you visit</h2><p>Your browser requests the website files. The hosting provider can see normal request information such as your IP address and may keep access logs. Borg sets no tracking cookies and loads its fonts, artwork and scripts from this site.</p>
+  <p>Your browser saves a yes-or-no setting locally so Borg can skip the homepage on later visits. It contains no identifier or folder name and stays on this device.</p>
   <h2>When you try the demo</h2><p>The sample library is held in the tab’s memory. It never reconnects to your saved folder. Refresh to reset the demo. Files that you explicitly download remain on your device.</p>
   <h2>When you open a folder</h2>
   <p>Borg asks for read and write access to a folder you select. Use a dedicated folder. Documents, images, settings, revision history and Trash live there. Borg does not upload them. The web editor disables outgoing API connections and cannot run code snippets.</p>

@@ -3,11 +3,58 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {pages} from '../site/pages.mjs';
+import {shouldOpenWorkspace} from '../site/arrival.mjs';
 import {notices} from '../scripts/notices.mjs';
 import {headers} from '../scripts/site-policy.mjs';
 import {completeBrowserFiles} from '../scripts/web-files.mjs';
 import {previewSite} from '../scripts/preview-site.mjs';
 import {repositoryURL,releasesURL,reportIssueURL} from '../lib/project-links.mjs';
+
+function profile() {
+  const values=new Map();
+  return {
+    isSecureContext:true, navigator:{locks:{request(){}}},
+    location:{hash:''}, showDirectoryPicker(){throw new Error('Unexpected folder picker');}, indexedDB:{},
+    localStorage:{getItem:key=>values.get(key), setItem:(key,value)=>values.set(key,value)},
+  };
+}
+
+test('only the first visit shows the introduction, with an explicit home link for later',async()=>{
+  const env=profile();
+  let checks=0;
+  const noFolder=async()=>{checks++;return false;};
+  assert.equal(await shouldOpenWorkspace(env,noFolder),false);
+  assert.equal(await shouldOpenWorkspace(env,noFolder),true);
+  assert.equal(checks,1);
+  env.location.hash='#home';
+  assert.equal(await shouldOpenWorkspace(env,noFolder),false);
+  assert.equal(await shouldOpenWorkspace(profile(),async()=>true),true);
+  for(const [name,html] of Object.entries(pages())) {
+    assert.match(html,/href="\/#home"/);
+    assert.equal(html.includes('src="/site.js"'),name==='index.html');
+  }
+});
+
+test('a pre-existing browser library skips the homepage without creating or opening documents',async()=>{
+  const env=profile();
+  delete env.showDirectoryPicker;
+  env.FileSystemFileHandle=class {createWritable(){}};
+  const lookups=[];
+  env.navigator.storage={getDirectory:async()=>({
+    getDirectoryHandle:async(name,options)=>{lookups.push([name,options]);return {};},
+  })};
+  assert.equal(await shouldOpenWorkspace(env),true);
+  assert.deepEqual(lookups,[['borg-library-v1',{create:false}]]);
+});
+
+test('blocked storage leaves the homepage usable and a saved folder still works without localStorage',async()=>{
+  const env=profile();
+  Object.defineProperty(env,'localStorage',{get(){throw new Error('Denied');}});
+  assert.equal(await shouldOpenWorkspace(env,async()=>{throw new Error('Denied');}),false);
+  assert.equal(await shouldOpenWorkspace(env,async()=>true),true);
+  env.isSecureContext=false;
+  assert.equal(await shouldOpenWorkspace(env,async()=>true),false);
+});
 
 test('landing pages use local assets and keep the demo separate from the folder editor', () => {
   const contents=pages();

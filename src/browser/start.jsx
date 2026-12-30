@@ -24,7 +24,7 @@ function Demo({App}) {
   }, []);
   return <>
     <nav className="demo-bar" aria-label="Demo controls">
-      <a href="/"><ArrowLeft size={15}/> Home</a>
+      <a href="/#home"><ArrowLeft size={15}/> Home</a>
       <span><strong>Demo</strong> · Edits reset on reload</span>
       <button onClick={() => { if (confirm('Reset the demo? Any edits to this sample library will be lost.')) location.reload(); }}>
         <RotateCcw size={14}/> Reset
@@ -37,7 +37,7 @@ function Demo({App}) {
 
 function Welcome({children}) {
   return <main className="web-welcome"><div className="web-welcome-card">
-    {page === 'open' && <div className="web-links"><a href="/"><ArrowLeft size={15}/> Home</a><a href="/demo/">Try the demo <ArrowRight size={15}/></a></div>}
+    {page === 'open' && <div className="web-links"><a href="/#home"><ArrowLeft size={15}/> Home</a><a href="/demo/">Try the demo <ArrowRight size={15}/></a></div>}
     <img className="web-logo" src={appBase+'borg.svg'} alt="Borg"/>
     <h1>Welcome aborg!</h1>
     {children}
@@ -68,13 +68,14 @@ function BrowserLibrary({App}) {
     window.history.replaceState(null,'',appBase);
   }
   if(ready)return <App browserLibrary startImport={importing} disconnect={close}/>;
+  if(busy)return <main className="web-welcome" role="status">Opening your library…</main>;
   return <Welcome>
     <p>Keep your notes in this browser on this device. Borg saves edits here automatically. Imported files stay unchanged.</p>
     {error&&<p className="web-error" role="alert">{error}</p>}
-    {busy?<p role="status">Opening your library…</p>:<div className="web-connect-actions">
+    <div className="web-connect-actions">
       <button className="primary" onClick={()=>open(true)}><BookOpen size={18}/>Open browser library</button>
       <button onClick={()=>open(true,true)}><Upload size={18}/>Import files</button>
-    </div>}
+    </div>
     <div className="web-privacy">
       <ShieldCheck size={19} aria-hidden="true"/>
       <div>
@@ -108,14 +109,15 @@ function FolderLibrary({App}) {
     closeLibrary();setReady(false);setError('');window.history.replaceState(null,'',appBase);
   }
   if(ready)return <App disconnect={disconnect}/>;
+  if(busy)return <main className="web-welcome" role="status">Opening your local library…</main>;
   return <Welcome>
       <p>Choose your Borg folder or start with an empty one. Borg will save your notes directly in that folder.</p>
       {error&&<p className="web-error" role="alert">{error}</p>}
-      {busy?<p role="status">Opening your local library…</p>:<div className="web-connect-actions">
+      <div className="web-connect-actions">
         {handle&&<button className="primary" onClick={reconnect}><ArrowRight size={18}/>Reconnect to {handle.name}</button>}
         <button className={handle?'':'primary'} onClick={choose}><FolderOpen size={18}/>{handle?'Choose another folder':'Choose Borg folder'}</button>
         {handle&&<button onClick={()=>disconnect(true).catch(e=>setError(e.message))}>Forget this folder</button>}
-      </div>}
+      </div>
       <div className="web-privacy">
         <ShieldCheck size={19} aria-hidden="true"/>
         <div>

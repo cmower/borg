@@ -28,9 +28,14 @@ export async function buildSite({write=true}={}) {
   files['borg.ico'] = await read('public/borg.ico');
   const html = Buffer.from(files['index.html']).toString();
   const site = {...pages(), 'borg.svg':files['borg.svg']};
+  // Share the editor's storage checks without loading the editor on the homepage.
+  const [landing] = await build({
+    root, configFile:false, publicDir:false, logLevel:'error',
+    build:{write:false,lib:{entry:path.join(root,'site/site.js'),formats:['iife'],name:'BorgHome'}},
+  });
   // A browser may keep a cached stylesheet or script across deployments.
   for (const asset of ['site.css','site.js']) {
-    site[asset]=await read('site/'+asset);
+    site[asset]=asset==='site.js' ? bytes(landing.output[0].code) : await read('site/'+asset);
     const version=createHash('sha256').update(site[asset]).digest('hex').slice(0,12);
     for (const name of Object.keys(site).filter(name=>name.endsWith('.html'))) {
       site[name]=site[name].replace(`"/${asset}"`,`"/${asset}?v=${version}"`);
