@@ -1,3 +1,22 @@
+// Prefer a user-selected folder. Firefox exposes the same directory API for
+// site storage, but cannot grant write access to an arbitrary local folder.
+export function storageMode(env) {
+  if(!env.isSecureContext || !env.navigator.locks?.request) return 'unsupported';
+  if(typeof env.showDirectoryPicker==='function' && env.indexedDB) return 'folder';
+  if(env.navigator.storage?.getDirectory && env.FileSystemFileHandle?.prototype.createWritable) return 'browser';
+  return 'unsupported';
+}
+
+export async function browserDirectory(storage, create=false) {
+  const root=await storage.getDirectory();
+  try {
+    return await root.getDirectoryHandle('borg-library-v1',{create});
+  } catch(error) {
+    if(!create && error.name==='NotFoundError') return null;
+    throw error;
+  }
+}
+
 const name='borg-local-folder-v1';
 export async function connection(action, handle) {
   const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(name,1);req.onupgradeneeded=()=>req.result.createObjectStore('connection');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});

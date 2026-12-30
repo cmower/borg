@@ -1,19 +1,17 @@
 # Host the Borg browser edition
 
-The browser edition opens the same `.borg` library as the installed app, using
-desktop Chrome or Edge's folder picker. No Borg server, account, database, or
-cloud storage is required. This archive contains a static website, not an installer.
+The browser edition uses the same `.borg` files as the installed app. It runs
+on a static website without a Borg server, account or cloud storage.
 
 ## Set up
 
 1. Extract `Borg-browser.zip` and upload its contents to a static HTTPS host.
    Serve `index.html` at the site root or a subdirectory such as `/borg/`.
    Keep all assets alongside it; relative URLs support either location.
-2. Open the site in desktop Chrome or Edge and choose your existing Borg folder
-   (usually `~/borg`), or an empty folder for a new library.
-3. Allow the requested read/write access. The browser remembers the folder handle
-   on this device. If access remains granted, future visits reopen the library;
-   browser policy, cleared site data, or moving the folder may require reconnecting.
+2. Open the site in a current version of Chrome, Edge or Firefox.
+3. In desktop Chrome or Edge, choose your Borg folder (usually `~/borg`) or
+   an empty one and allow read/write access. In Firefox choose **Open browser
+   library** to start or **Import files** to load copies of existing notes.
 
 For a local preview, serve the extracted directory on `http://localhost`.
 Opening `index.html` directly with `file://` is not supported. Other browsers
@@ -22,9 +20,17 @@ Python/C/C++ or other code snippets; use the installed app for that feature.
 
 ## Storage and privacy
 
-Documents, images, workspace settings, history and Trash stay in the chosen
-folder. Only its directory handle is persisted in browser storage; unsaved
-document drafts remain in memory. Wait for **Saved locally** before closing.
+**Folder access** saves documents, images, settings, history and Trash directly
+in the chosen folder. The browser remembers a reference to that folder and
+may ask for permission again. Wait for **Saved locally** before closing.
+
+**Browser storage** saves this library on the device within the browser profile.
+Wait for **Saved in browser** before closing. Imported files remain unchanged.
+Reopen the same site to continue. Separate hostnames (including www), ports or
+browser profiles have separate libraries. Clearing site data, closing a private
+window or storage pressure may erase the library. Use **Download library ZIP**
+regularly and **Import files** to restore it. The ZIP excludes Trash and history.
+
 On a save error, keep the tab open and download edits before reconnecting.
 
 The app has no analytics or note uploads. Its Content Security Policy disables
@@ -32,7 +38,7 @@ network connections from application code. The host still receives requests
 for the website assets and may keep its own access logs. External links open
 only when followed by the user. No offline website cache is installed.
 
-Use **Change / disconnect folder** and then **Forget this folder** to remove
+In folder mode, use **Change / disconnect folder** and **Forget this folder** to remove
 the remembered handle. This does not delete your documents. Edit a library in
 one edition at a time; close the installed copy's tabs before opening its folder
 on the website. Revision checks reject stale saves, but cannot coordinate an

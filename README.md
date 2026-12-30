@@ -5,11 +5,16 @@ Emacs Org mode.
 
 ## Use Borg in your browser
 
-Open [borgmode.app](https://borgmode.app/) in desktop Chrome or Edge, select
-**Open Borg** and choose a folder on your computer. You can start with an empty
-folder or open your existing `.borg` files. Once you grant access, Borg reads
-and saves your documents and images directly in that folder. Borg never uploads
-your files. You don't need an account or an installation.
+Visit [borgmode.app](https://borgmode.app/) and select **Open Borg**.
+You don't need an account or an installation. Borg never uploads your files.
+
+- **Chrome or Edge on desktop** — Choose an empty folder or your existing
+  Borg folder. Grant access so Borg can read and save documents and images
+  directly in that folder.
+- **Firefox** — Select **Open browser library** or **Import files**. Borg
+  saves changes in local browser storage. Imported originals stay unchanged.
+  Return to the same site in the same browser profile to reopen your library.
+  Use **Download library ZIP** for backups, especially before clearing site data.
 
 You can also [try the demo](https://borgmode.app/demo/) without giving Borg
 access to a folder.

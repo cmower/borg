@@ -8,7 +8,7 @@ export function request(url, options) {
   return fetch(url,options);
 }
 const memory=new Map();
-// The browser edition persists only the directory handle, never note contents.
+// Keep temporary UI preferences in memory, separate from the library's files.
 export const preferences = browserMode ? {getItem:key=>memory.get(key)||null,setItem:(key,value)=>memory.set(key,String(value)),removeItem:key=>memory.delete(key)} : globalThis.localStorage;
 export function resetLibrary() { handler=null; memory.clear(); clearImages(); }
 const images = new Map();

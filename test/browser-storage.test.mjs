@@ -9,6 +9,7 @@ import {Store} from '../lib/store.mjs';
 import {newDocument,section} from '../lib/model.mjs';
 import {directoryHandle} from './helpers/directory-handle.mjs';
 import {BrowserFileSystem} from '../src/browser/filesystem.mjs';
+import {browserDirectory,storageMode} from '../src/browser/connection.mjs';
 import {procurementTemplate} from '../lib/templates.mjs';
 
 let temp,openLibrary,closeLibrary;
@@ -30,6 +31,43 @@ async function library(t){
   const api=async(url,method='GET',body)=>{const res=await request(url,{method,body:body instanceof Blob?body:body===undefined?undefined:JSON.stringify(body)});const data=await res.json();if(!res.ok)throw Object.assign(new Error(data.error),{status:res.status});return data;};
   return {root,faults,handle,request,api,locks};
 }
+test('browser storage is capability-based and folder access takes precedence',()=>{
+  const env={isSecureContext:true,navigator:{locks:{request(){}},storage:{getDirectory(){}}},
+    FileSystemFileHandle:class {createWritable(){}},indexedDB:{}};
+  assert.equal(storageMode(env),'browser');
+  assert.equal(storageMode({...env,showDirectoryPicker(){}}),'folder');
+  assert.equal(storageMode({...env,isSecureContext:false}),'unsupported');
+  assert.equal(storageMode({...env,FileSystemFileHandle:class {}}),'unsupported');
+  assert.equal(storageMode({...env,navigator:{storage:env.navigator.storage}}),'unsupported');
+});
+
+test('browser library only creates files on opt-in, reopens and exports a portable ZIP',async()=>{
+  const profile=await fs.mkdtemp(path.join(temp,'browser-profile-'));
+  const storage={getDirectory:async()=>directoryHandle(profile)};
+  const locks={request:(_,fn)=>fn()};
+  assert.equal(await browserDirectory(storage),null);
+  assert.deepEqual(await fs.readdir(profile),[]);
+  const create=await openLibrary(await browserDirectory(storage,true),{locks});
+  const response=await create('/api/documents',{method:'POST',body:JSON.stringify({title:'Saved in Firefox'})});
+  assert.equal(response.ok,true);
+  const {id}=await response.json();
+  closeLibrary();
+  const reopen=await openLibrary(await browserDirectory(storage),{locks});
+  assert.equal((await (await reopen('/api/document/'+id)).json()).document.title,'Saved in Firefox');
+  const zip=await (await reopen('/api/library.zip')).blob();
+  closeLibrary();
+  const {request,api}=await library();
+  const imported=await request('/api/import/zip',{method:'POST',body:zip});
+  assert.equal(imported.ok,true);
+  assert.ok((await api('/api/documents')).documents.some(d=>d.title==='Saved in Firefox'));
+});
+
+test('blocked storage is never treated as an empty browser library',async()=>{
+  const denied=new DOMException('Denied','NotAllowedError');
+  const storage={getDirectory:async()=>({getDirectoryHandle:async()=>{throw denied;}})};
+  await assert.rejects(browserDirectory(storage),e=>e===denied);
+});
+
 test('browser and desktop share documents, images, folders, history, archive, Trash and ZIP',async t=>{
   const {root,api,request}=await library(t),desktop=new Store(root);
   await desktop.init();

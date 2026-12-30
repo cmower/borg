@@ -13,10 +13,12 @@ test('landing pages use local assets and keep the demo separate from the folder 
   const contents=pages();
   assert.match(contents['index.html'], /href="\/demo\/"/);
   assert.match(contents['index.html'], /href="\/open\/"/);
-  assert.match(contents['index.html'], /saves them in a folder on your computer/);
+  assert.match(contents['index.html'], /Your files stay on your computer/);
+  assert.match(contents['docs/index.html'], /Firefox/);
+  assert.match(contents['privacy/index.html'], /Clearing site data/);
   assert.match(contents['index.html'], /No sign-up or installation required/);
   for (const [name,html] of Object.entries(contents)) {
-    assert.match(html, /<footer>.*Christopher E\. Mower/);
+    assert.match(html, /<footer>.*Borg · Browser Org Mode.*Created by <a href="https:\/\/cmower\.github\.io\/".*?>Christopher E\. Mower<\/a>/);
     assert.match(html, /href="\/notices\.txt">Licences<\/a>/);
     // Only deliberate clicks may leave the site. No remote scripts, images,
     // prefetches, dynamic query parameters or referrer data.
@@ -26,7 +28,7 @@ test('landing pages use local assets and keep the demo separate from the folder 
       destinations.push(url);
       return '';
     });
-    assert.deepEqual(destinations,name==='download/index.html'?[releasesURL,reportIssueURL]:[reportIssueURL]);
+    assert.deepEqual(destinations,[...(name==='download/index.html'?[releasesURL]:[]),'https://cmower.github.io/',reportIssueURL]);
     assert.doesNotMatch(local, /(?:href|src)="(?:https?:|\/\/)|<iframe|<form/i);
     assert.match(html, /name="referrer" content="no-referrer"/);
   }

@@ -66,6 +66,10 @@ h1 {font-size:clamp(44px,5.25vw,84px)}
 .example b {font-weight:600}
 .example span:not(.badge) {color:#627e98;font-size:13px}
 footer .wrap {gap:18px;padding:32px 0;color:#686c71;font-size:13px;border-top:1px solid var(--line)}
+.byline {display:grid;gap:3px}
+.byline span:first-child {font-weight:500;color:#454c56}
+.byline a {color:inherit;text-decoration-color:#c8cdd4}
+.byline a:hover,.byline a:focus-visible {color:var(--blue);text-decoration-color:currentColor}
 footer nav {gap:20px;flex-wrap:wrap}
 footer nav a {font-size:13px;color:inherit}
 footer .report-issue {display:inline-flex;align-items:center;gap:3px;color:var(--blue);white-space:nowrap}
