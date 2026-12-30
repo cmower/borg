@@ -9,6 +9,8 @@
 .web-connect-actions button.primary:hover{background:#005cb8}
 .web-privacy{display:flex;align-items:flex-start;gap:8px;border-top:1px solid #e4eaf0;padding:20px 10px;text-align:left;font-size:14px;color:#5f6875}
 .web-privacy svg{flex-shrink:0;margin-top:2px}
+.web-privacy p:first-child{color:#344e68;font-weight:500;margin-bottom:3px}
+.web-privacy a{color:#256ba5;text-underline-offset:2px;white-space:nowrap}
 .web-error{background:#fff1ed;color:#924b3f;padding:12px;border-radius:8px}
 .web-unsupported h2{font-size:22px}
 

@@ -71,7 +71,13 @@ function BrowserStart({App}) {
         <button className={handle?'':'primary'} onClick={choose}><FolderOpen size={18}/>{handle?'Choose another folder':'Choose Borg folder'}</button>
         {handle&&<button onClick={()=>disconnect(true).catch(e=>setError(e.message))}>Forget this folder</button>}
       </div>}
-      <div className="web-privacy"><ShieldCheck size={19}/><p>Your files stay on this computer. This browser remembers your folder and may ask for permission again.</p></div>
+      <div className="web-privacy">
+        <ShieldCheck size={19} aria-hidden="true"/>
+        <div>
+          <p>Borg doesn’t upload your files or collect usage data.</p>
+          <p>Your browser remembers your folder and may ask for permission again.{page === 'open' && <> <a href="/privacy/">Privacy details</a></>}</p>
+        </div>
+      </div>
     </>:<div className="web-unsupported"><h2>Open Borg in desktop Chrome or Edge</h2><p>This edition needs a secure HTTPS website (or localhost) and a browser that can read and edit a selected local folder. You can also use the installed Borg app with your usual browser.</p></div>}
   </div></main>;
 }
