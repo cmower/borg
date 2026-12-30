@@ -52,7 +52,10 @@ export async function openLibrary(handle, {locks=globalThis.navigator.locks}={})
     }
     if(path==='/api/workspace'&&method==='PUT')return store.saveWorkspace(body.workspace,body.revision);
     if(path==='/api/search')return store.serial(()=>searchStore(store,parsed.searchParams.get('q')||''));
-    if(path==='/api/library.zip')return new Response(await store.serial(()=>exportArchive(store)),{headers:{'Content-Type':'application/zip'}});
+    if((path==='/api/library.zip'||path==='/api/library.org.zip')&&method==='GET'){
+      const org=path==='/api/library.org.zip';
+      return new Response(await store.serial(()=>exportArchive(store,{org})),{headers:{'Content-Type':'application/zip'}});
+    }
     if(path==='/api/import/zip'&&method==='POST') {
       if(!(options.body instanceof Blob)||options.body.size>archiveLimits.upload)throw new Error('ZIP files must be smaller than 64 MB.');
       return importArchive(store,new Uint8Array(await options.body.arrayBuffer()));

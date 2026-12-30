@@ -6,7 +6,7 @@ import {
   Square as CheckBox, Github, Monitor, Pin, SquareCheck, WifiOff,
 } from 'lucide-react';
 import {sampleLibrary} from '../src/browser/samples.mjs';
-import {repositoryURL, reportIssueURL, releasesURL} from '../lib/project-links.mjs';
+import {repositoryURL, reportIssueURL, releasesURL, authorURL} from '../lib/project-links.mjs';
 
 const icon = (svg,size=18) => renderToStaticMarkup(React.createElement(svg, {size, strokeWidth:1.8, 'aria-hidden':true}));
 const brand = `<a class="brand" href="/#home" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
@@ -18,7 +18,7 @@ const repositoryLink = `<a class="github-link" href="${repositoryURL}" target="_
 const header = home => `<header><div class="wrap">${brand}<nav>${nav}${home ? repositoryLink : ''}</nav></div></header>`;
 const footer = `<footer><div class="wrap"><div class="byline">
   <p>Borg · Browser Org Mode</p>
-  <p>Created by <a href="https://cmower.github.io/" target="_blank" rel="noopener noreferrer">Christopher E. Mower</a></p>
+  <p>Created by <a href="${authorURL}" target="_blank" rel="noopener noreferrer">Christopher E. Mower</a></p>
 </div><nav aria-label="Footer">
   <a href="/privacy/">Privacy</a><a href="/notices.txt">Licences</a>
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
@@ -102,6 +102,7 @@ function guide() {
   <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
   <h2>Bring your notes along</h2>
   <p>Use <strong>Import files</strong> for Org files, Borg documents or a ZIP. For linked Org files and images, keep their relative paths in one ZIP. Check the results before setting your originals aside.</p>
+  <p>To open your notes in Emacs, choose <strong>Download .org</strong> from the menu beside the document title. For linked documents and images, choose <strong>Export library as .org (ZIP)</strong> in the sidebar and extract the whole ZIP. It includes archived documents. Org exports are snapshots. They don’t sync with the originals or preserve every visual style.</p>
   <h2>Save and back up</h2>
   <p>Wait for <strong>Saved in browser</strong> or <strong>Saved locally</strong> before closing the tab. Use <strong>Download library ZIP</strong> to keep a copy of your documents, archived notes, referenced images and workspace settings. In Firefox, back up regularly and before clearing site data. The ZIP excludes Trash and earlier revisions.</p>
   <p>Prefer an installed app? <a href="/download/">Compare editions</a>.</p>`,'Try the Borg demo, open a local folder, create tasks, import Org files and back up your library.');

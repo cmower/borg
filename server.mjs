@@ -38,10 +38,11 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: packageInfo.version });
       if (route === '/api/documents' && req.method === 'GET') return send(200, await store.serial(()=>store.list()));
       if (route === '/api/search' && req.method === 'GET') return send(200, await store.serial(()=>searchStore(store, (url.searchParams.get('q') || '').slice(0, 200))));
-      if (route === '/api/library.zip' && req.method === 'GET') {
+      if ((route === '/api/library.zip' || route === '/api/library.org.zip') && req.method === 'GET') {
         if (req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
-        const bytes = await store.serial(() => exportArchive(store));
-        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="borg-library.zip"', 'Cache-Control': 'no-store' }); return res.end(bytes);
+        const org = route === '/api/library.org.zip';
+        const bytes = await store.serial(() => exportArchive(store, {org}));
+        res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': org ? 'attachment; filename="borg-org.zip"' : 'attachment; filename="borg-library.zip"', 'Cache-Control': 'no-store' }); return res.end(bytes);
       }
       if (route === '/api/import/zip' && req.method === 'POST') return send(200, await importArchive(store, await readBody(archiveLimits.upload)));
       if (route === '/api/workspace' && req.method === 'PUT') {const body=JSON.parse((await readBody()).toString());return send(200,await store.saveWorkspace(body.workspace,body.revision));}

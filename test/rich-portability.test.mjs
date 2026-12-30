@@ -99,10 +99,33 @@ test('Org tables and display equations import as editable rich blocks',()=>{
   const {document}=importOrg('* Data\n#+CAPTION: Sample\n| X | Y |\n|---+---|\n| 1 | 2 |\n\n\\[\n\\frac{a}{b}\n\\]');validateDocument(document);
   assert.equal(document.sections[0].body.content[0].attrs.caption,'Sample');assert.equal(document.sections[0].body.content[1].type,'equation');
 });
+test('Org ZIP includes active and archived notes with their images but omits private workspace and trash data',async t=>{
+  const store=await fixture(t), {src}=await store.image(png,'image/png');
+  const doc=newDocument('Field notes');
+  doc.sections[0].body.content.push({type:'image',attrs:{src,caption:'Plot'}});
+  await store.save('notes.borg',doc,null);
+  const archived=newDocument('Archive'); archived.archived=true;
+  await store.save('history.borg',archived,null);
+  const removed=await store.save('removed.borg',newDocument('Deleted'),null);
+  await store.trash(removed.id,removed.revision);
+  const files=unpackArchive(await exportArchive(store,{org:true}));
+  const asset=src.replace('/assets-local/','assets/');
+  assert.ok(Buffer.from(files['notes.org']).toString().includes('[[file:'+asset+']]'));
+  assert.match(Buffer.from(files['history.org']).toString(),/^#\+TITLE: Archive/);
+  assert.deepEqual(Buffer.from(files[asset]),png);
+  assert.ok(Object.keys(files).every(name=>name===asset||name.endsWith('.org')));
+  assert.ok(!files['removed.org']);
+  await fs.unlink(path.join(store.root,asset));
+  await assert.rejects(exportArchive(store,{org:true}),/image is missing/);
+});
 test('HTTP search, authenticated ZIP download and ZIP import round-trip',async t=>{
   const store=await fixture(t),server=await createServer({root:store.root});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));});
   const base='http://127.0.0.1:'+server.address().port,{token}=await (await fetch(base+'/api/config')).json(),headers={'X-Borg-Token':token};
   const search=await(await fetch(base+'/api/search?q=deadline')).json();assert.ok(search.results.some(r=>r.sectionId));
+  assert.equal((await fetch(base+'/api/library.org.zip')).status,403);
+  const org=await fetch(base+'/api/library.org.zip',{headers});
+  assert.equal(org.headers.get('content-type'),'application/zip');
+  assert.ok(unpackArchive(new Uint8Array(await org.arrayBuffer()))['welcome.org']);
   assert.equal((await fetch(base+'/api/library.zip')).status,403);const download=await fetch(base+'/api/library.zip',{headers});assert.equal(download.headers.get('content-type'),'application/zip');const bytes=await download.arrayBuffer();
   const imported=await fetch(base+'/api/import/zip',{method:'POST',headers,body:bytes});assert.equal(imported.status,200);assert.ok((await imported.json()).results.every(r=>r.ok));
   assert.equal((await fetch(base+'/api/import/zip',{method:'POST',body:bytes})).status,403);

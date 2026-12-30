@@ -11,7 +11,7 @@ export function DocumentMenu({ menu, close, action, folderActions }) {
   }, [menu]);
   useEffect(() => {
     const outside = event => { if (!ref.current?.contains(event.target)) close(false); };
-    const dismiss = () => close(false);
+    const dismiss = event => { if (event.target !== ref.current) close(false); };
     document.addEventListener('pointerdown', outside);
     window.addEventListener('resize', dismiss);
     window.addEventListener('scroll', dismiss, true);
@@ -30,7 +30,7 @@ export function DocumentMenu({ menu, close, action, folderActions }) {
   }
   return <div ref={ref} className="document-menu" role="menu" aria-label={`Actions for ${menu.file.title}`} style={position} onKeyDown={key} onContextMenu={e=>e.preventDefault()}>
     <div className="menu-document-title">{menu.file.title}</div>
-    {(folderActions?[["new","New document here",Plus],["subfolder","New subfolder",FolderPlus],["edit","Rename or move folder…",Pencil],["delete","Delete folder…",Trash2]]:[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["folder","Move to folder…",FolderInput],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["pdf","Export PDF…",Download],["archive",menu.file.archived?"Restore from Archive":"Archive document",menu.file.archived?ArchiveRestore:Archive],["trash","Move to Trash",Trash2]].filter(([id])=>!menu.file.archived||!["pin","up","down","folder","rename"].includes(id))).map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
+    {(folderActions?[["new","New document here",Plus],["subfolder","New subfolder",FolderPlus],["edit","Rename or move folder…",Pencil],["delete","Delete folder…",Trash2]]:[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["folder","Move to folder…",FolderInput],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["org","Export .org",Download],["pdf","Export PDF…",Download],["archive",menu.file.archived?"Restore from Archive":"Archive document",menu.file.archived?ArchiveRestore:Archive],["trash","Move to Trash",Trash2]].filter(([id])=>!menu.file.archived||!["pin","up","down","folder","rename"].includes(id))).map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
   </div>;
 }
 

@@ -6,6 +6,7 @@ import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {build} from 'vite';
 import {Store} from '../lib/store.mjs';
+import {unpackArchive} from '../lib/archive.mjs';
 import {newDocument,section} from '../lib/model.mjs';
 import {directoryHandle} from './helpers/directory-handle.mjs';
 import {BrowserFileSystem} from '../src/browser/filesystem.mjs';
@@ -55,6 +56,8 @@ test('browser library only creates files on opt-in, reopens and exports a portab
   const reopen=await openLibrary(await browserDirectory(storage),{locks});
   assert.equal((await (await reopen('/api/document/'+id)).json()).document.title,'Saved in Firefox');
   const zip=await (await reopen('/api/library.zip')).blob();
+  const orgZip=unpackArchive(new Uint8Array(await (await reopen('/api/library.org.zip')).arrayBuffer()));
+  assert.match(Buffer.from(orgZip[id.replace(/\.borg$/,'.org')]).toString(),/^#\+TITLE: Saved in Firefox/);
   closeLibrary();
   const {request,api}=await library();
   const imported=await request('/api/import/zip',{method:'POST',body:zip});
