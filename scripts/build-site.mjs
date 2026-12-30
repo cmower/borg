@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
@@ -26,8 +27,15 @@ export async function buildSite({write=true}={}) {
   files['borg.svg'] = await read('public/borg.svg');
   files['borg.ico'] = await read('public/borg.ico');
   const html = Buffer.from(files['index.html']).toString();
-  const site = {...pages(), 'borg.svg':files['borg.svg'],
-    'site.js':await read('site/site.js'), 'site.css':await read('site/site.css')};
+  const site = {...pages(), 'borg.svg':files['borg.svg']};
+  // A browser may keep a cached stylesheet or script across deployments.
+  for (const asset of ['site.css','site.js']) {
+    site[asset]=await read('site/'+asset);
+    const version=createHash('sha256').update(site[asset]).digest('hex').slice(0,12);
+    for (const name of Object.keys(site).filter(name=>name.endsWith('.html'))) {
+      site[name]=site[name].replace(`"/${asset}"`,`"/${asset}?v=${version}"`);
+    }
+  }
   for (const [name,content] of Object.entries(await completeBrowserFiles(files))) {
     if (name.startsWith('assets/')) site['open/'+name]=content;
   }

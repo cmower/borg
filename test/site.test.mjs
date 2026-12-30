@@ -18,7 +18,7 @@ test('landing pages use local assets and keep the demo separate from the folder 
   assert.match(contents['privacy/index.html'], /Clearing site data/);
   assert.match(contents['index.html'], /No sign-up or installation required/);
   for (const [name,html] of Object.entries(contents)) {
-    assert.match(html, /<footer>.*Borg · Browser Org Mode.*Created by <a href="https:\/\/cmower\.github\.io\/".*?>Christopher E\. Mower<\/a>/);
+    assert.match(html, /<footer>.*class="byline">\s*<p>Borg · Browser Org Mode<\/p>\s+<p>Created by <a href="https:\/\/cmower\.github\.io\/".*?>Christopher E\. Mower<\/a><\/p>/);
     assert.match(html, /href="\/notices\.txt">Licences<\/a>/);
     // Only deliberate clicks may leave the site. No remote scripts, images,
     // prefetches, dynamic query parameters or referrer data.

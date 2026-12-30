@@ -16,6 +16,10 @@ console.log('Checking production build…');
 await build({mode:'production',build:{write:false}});
 console.log('Checking web build, self-hosted ZIP and demo site…');
 const site=await buildSite({write:false});
+for (const name of ['index.html','docs/index.html','privacy/index.html','download/index.html']) {
+  assert.match(site[name],/href="\/site\.css\?v=[a-f0-9]{12}"/);
+  assert.match(site[name],/src="\/site\.js\?v=[a-f0-9]{12}"/);
+}
 const web=unzipSync(site['Borg-browser.zip']);
 const notices=Buffer.from(site['notices.txt']);
 assert.deepEqual(Buffer.from(web['notices.txt']),notices);

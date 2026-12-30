@@ -16,7 +16,10 @@ const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Downloa
 const nav = links.map(([url,title])=>`<a href="${url}">${title}</a>`).join('');
 const repositoryLink = `<a class="github-link" href="${repositoryURL}" target="_blank" rel="noopener noreferrer" aria-label="GitHub – Borg repository (opens in a new tab)" title="Star on GitHub">${icon(Github)}<span>GitHub</span></a>`;
 const header = home => `<header><div class="wrap">${brand}<nav>${nav}${home ? repositoryLink : ''}</nav></div></header>`;
-const footer = `<footer><div class="wrap"><div class="byline"><span>Borg · Browser Org Mode</span><span>Created by <a href="https://cmower.github.io/" target="_blank" rel="noopener noreferrer">Christopher E. Mower</a></span></div><nav aria-label="Footer">
+const footer = `<footer><div class="wrap"><div class="byline">
+  <p>Borg · Browser Org Mode</p>
+  <p>Created by <a href="https://cmower.github.io/" target="_blank" rel="noopener noreferrer">Christopher E. Mower</a></p>
+</div><nav aria-label="Footer">
   <a href="/privacy/">Privacy</a><a href="/notices.txt">Licences</a>
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
 </nav></div></footer>`;
