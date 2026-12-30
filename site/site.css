@@ -19,9 +19,7 @@ header .wrap {height:74px;border-bottom:1px solid #edf0f4}
 nav {margin-left:auto;gap:33px}
 nav a {color:#33383f;text-decoration:none;font-weight:450;font-size:14px}
 nav a:hover {color:var(--blue)}
-.github-star {display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border:1px solid #d6e3f2;border-radius:20px;padding:7px 13px;font-size:13px;font-weight:550;color:#2e5277}
-.github-star:hover,.github-star:focus-visible {color:var(--blue);background:#f3f8ff;border-color:#a7c9ef}
-.github-star:hover svg,.github-star:focus-visible svg {fill:#dbeafe}
+.github-link svg {display:none}
 .btn {display:inline-flex;text-decoration:none;justify-content:center;gap:10px;min-height:46px;padding:10px 23px;font-weight:500;border-radius:40px;background:#fff;border:1px solid var(--blue);color:var(--blue);transition:background .2s}
 .btn:hover {background:#f5faff}
 .btn.primary {background:#086ed4;color:#fff;border-color:transparent}
@@ -126,8 +124,9 @@ article p {margin:15px 0}
  .tour .text-link {margin:4px 23px}
 }
 @media(max-width:500px) {
- .github-star {padding:8px}
- .github-star span {display:none}
+ .github-link {display:grid;place-items:center;width:36px;height:36px}
+ .github-link svg {display:block}
+ .github-link span {display:none}
  .home header nav {gap:clamp(7px,3vw,15px)}
 }
 @media(max-width:360px) {

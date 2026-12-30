@@ -9,7 +9,7 @@ import {browserMode,desktopMode,appBase,preferences,request} from './client.mjs'
 import {createAutosave} from '../lib/autosave.mjs';
 import {portableDocumentJSON} from '../lib/portable.mjs';
 import {repositoryURL, reportIssueURL} from '../lib/project-links.mjs';
-import {ArrowUpRight, Star} from 'lucide-react';
+import {ArrowUpRight, Github} from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BookOpen, CalendarDays, Search, Plus, ChevronRight, ChevronDown, FileText, PanelLeftClose, PanelLeftOpen, Settings2, Check, CheckCheck, Circle, X, Download, Upload, FolderOpen, ArrowUp, ArrowDown, IndentIncrease, IndentDecrease, Trash2, HelpCircle, ChevronsUpDown, Undo2, MoreHorizontal, GripVertical, Pin, Tags, BarChart3, FolderPlus, Zap, Move } from 'lucide-react';
@@ -410,8 +410,8 @@ function App({disconnect,demo=false,browserLibrary=false,startImport=false}) {
     <aside className="sidebar">
       <div className="sidebar-brand">
         <a className="brand" href="#" onClick={e=>{e.preventDefault();setView('documents');}}><img src={appBase+'borg.svg'} alt="Borg cyborg head"/><span>borg<span className="brand-dot">.</span><small>BROWSER ORG</small></span></a>
-        <a className="github-star" href={repositoryURL} target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub" title="Open Borg on GitHub to give it a star">
-          <Star size={15} aria-hidden="true"/><span>Star on GitHub</span>
+        <a className="github-link" href={repositoryURL} target="_blank" rel="noopener noreferrer" aria-label="GitHub – Borg repository (opens in a new tab)" title="Star on GitHub">
+          <Github size={18} strokeWidth={1.8} aria-hidden="true"/>
         </a>
       </div>
       <button className="search search-launcher" aria-label="Search documents" onClick={showSearch}><Search size={17}/><span>Find anything…</span></button>

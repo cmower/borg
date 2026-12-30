@@ -59,11 +59,14 @@ test('notices credit Borg first and preserve only the licences for shipped code 
   assert.doesNotMatch(source,/@vitejs|@babel|resvg|lucide-react/);
 });
 
-test('the home page offers a direct GitHub star link without third-party widgets',()=>{
+test('the home page links to GitHub and keeps the star invitation in the tooltip',()=>{
   assert.equal(repositoryURL,'https://github.com/cmower/borg');
   const html=pages()['index.html'];
-  assert.match(html,/<a class="github-star" href="https:\/\/github\.com\/cmower\/borg" target="_blank" rel="noopener noreferrer" aria-label="Star on GitHub"/);
-  assert.equal(html.match(/class="github-star"/g).length,1);
+  const links=html.match(/<a class="github-link"[^>]*>.*?<\/a>/g);
+  assert.equal(links?.length,1);
+  assert.ok(links[0].includes(`href="${repositoryURL}"`));
+  assert.match(links[0],/aria-label="GitHub[^"]+" title="Star on GitHub"/);
+  assert.equal(links[0].replace(/<[^>]+>/g,''),'GitHub');
 });
 
 test('issue reporting links to the public GitHub chooser without a query or document hash',()=>{
