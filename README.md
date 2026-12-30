@@ -7,7 +7,7 @@ images stay on your computer.
 ## Download
 
 Get the installer from the [latest GitHub release](https://github.com/cmower/borg/releases/latest),
-under **Assets**. Sign in to GitHub with access to this repository.
+under **Assets**.
 
 | Operating system | Opens in your browser | Dedicated desktop app |
 | --- | --- | --- |

@@ -1,0 +1,47 @@
+name: Report a bug
+description: Tell us what went wrong so we can reproduce it.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Check existing issues](https://github.com/cmower/borg/issues) first. Reports are public. Leave out personal notes, file paths and sensitive screenshots.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Where did this happen?
+      options:
+        - Borg website
+        - Website demo
+        - Borg Desktop
+        - Installed browser app (localhost)
+        - Self-hosted website
+        - Installer
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - iOS or iPadOS
+        - Android
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Browser and Borg version, if known
+      description: Find the Borg version in “A little help”. Skip the browser for Borg Desktop.
+      placeholder: Chrome 140, Borg 2.2.1
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the steps to reproduce it, what you expected and what happened instead.
+      placeholder: I set a deadline for today and opened Agenda. I expected the task under Today, but it appeared under No date.
+    validations:
+      required: true

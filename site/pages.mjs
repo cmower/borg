@@ -1,11 +1,12 @@
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {
-  ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight,
+  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight,
   CircleCheck, Download, FileText, FolderOpen, HardDrive, Maximize2,
   Square as CheckBox, Monitor, Pin, SquareCheck, WifiOff,
 } from 'lucide-react';
 import {sampleLibrary} from '../src/browser/samples.mjs';
+import {reportIssueURL, releasesURL} from '../lib/project-links.mjs';
 
 const icon = (svg,size=18) => renderToStaticMarkup(React.createElement(svg, {size, strokeWidth:1.8, 'aria-hidden':true}));
 const brand = `<a class="brand" href="/" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
@@ -13,8 +14,11 @@ const open = `<a class="btn primary" href="/open/">Open Borg</a>`;
 const demo = `<a class="text-link" href="/demo/">Try the demo ${icon(ChevronRight,19)}</a>`;
 const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Download']];
 const nav = links.map(([url,title])=>`<a href="${url}">${title}</a>`).join('');
-const header = `<header><div class="wrap">${brand}<nav >${nav}</nav></div></header>`;
-const footer = `<footer><div class="wrap"><span>Borg · Browser Org</span><nav><a href="/privacy/">Privacy</a><a href="/LICENSE.txt">MIT licence</a><a href="/notices.txt">Credits</a></nav></div></footer>`;
+const header = `<header><div class="wrap">${brand}<nav>${nav}</nav></div></header>`;
+const footer = `<footer><div class="wrap"><span>Borg · Browser Org</span><nav aria-label="Footer">
+  <a href="/privacy/">Privacy</a><a href="/LICENSE.txt">MIT licence</a><a href="/notices.txt">Credits</a>
+  <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
+</nav></div></footer>`;
 const title = 'Borg — Local notes, tasks and agenda in your browser';
 const description = 'Organise notes and tasks in an Org mode–inspired outliner. Open a local folder in your browser or try Borg with sample notes. Free, with no account or uploads.';
 
@@ -117,7 +121,7 @@ function downloads(){
     <div class="actions">${open}<a class="btn" href="/demo/">Try the demo</a></div>
     <h2>${icon(Monitor,24)} Borg Desktop</h2><p>A dedicated window with optional Emacs navigation. Runs locally on Windows, macOS and Linux.</p>
     <h2>${icon(WifiOff,24)} Local browser app</h2><p>Install Borg on your computer and use your preferred browser without an internet connection. Both installed editions support running trusted code with local tools.</p>
-    <p class="note">Desktop and local browser installers are in private testing. The web edition is available to try now.</p>
+    <p>Find both installers under <strong>Assets</strong> in the <a href="${releasesURL}" target="_blank" rel="noopener noreferrer">latest GitHub release ${icon(ArrowUpRight,15)}</a>.</p>
     <h2>${icon(HardDrive,24)} Host it yourself</h2><p>Extract the browser edition on a static HTTPS host. The ZIP includes setup instructions and licences. It contains the editor only.</p>
     <a class="btn" download href="/Borg-browser.zip">${icon(Download)} Download browser ZIP</a>`,'Use Borg in your browser, download the self-hosted editor or compare the two installed editions.');
 }

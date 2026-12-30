@@ -1,0 +1,11 @@
+name: Suggest an improvement
+description: Share an idea for Borg.
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem and how the change would help. Keep personal notes and sensitive details out of this public report.
+      placeholder: I’d like to filter the agenda by folder so I can focus on work tasks.
+    validations:
+      required: true

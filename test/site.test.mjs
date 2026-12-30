@@ -4,17 +4,32 @@ import {pages} from '../site/pages.mjs';
 import {headers} from '../scripts/site-policy.mjs';
 import {completeBrowserFiles} from '../scripts/web-files.mjs';
 import {previewSite} from '../scripts/preview-site.mjs';
+import {releasesURL,reportIssueURL} from '../lib/project-links.mjs';
 
 test('landing pages use local assets and keep the demo separate from the folder editor', () => {
   const contents=pages();
   assert.match(contents['index.html'], /href="\/demo\/"/);
   assert.match(contents['index.html'], /href="\/open\/"/);
-  for (const html of Object.values(contents)) {
-    assert.doesNotMatch(html, /(?:href|src)="(?:https?:|\/\/)|<iframe|<form/i);
+  for (const [name,html] of Object.entries(contents)) {
+    // Only deliberate clicks may leave the site. No remote scripts, images,
+    // prefetches, dynamic query parameters or referrer data.
+    const destinations=[];
+    const local=html.replace(/<a\b[^>]* href="(https?:\/\/[^"]+)"[^>]*>/gi,(link,url)=>{
+      assert.match(link,/target="_blank" rel="noopener noreferrer"/);
+      destinations.push(url);
+      return '';
+    });
+    assert.deepEqual(destinations,name==='download/index.html'?[releasesURL,reportIssueURL]:[reportIssueURL]);
+    assert.doesNotMatch(local, /(?:href|src)="(?:https?:|\/\/)|<iframe|<form/i);
     assert.match(html, /name="referrer" content="no-referrer"/);
   }
   assert.match(headers['Content-Security-Policy'],/connect-src 'none'/);
   assert.match(headers['Content-Security-Policy'],/frame-ancestors 'none'/);
+});
+
+test('issue reporting links to the public GitHub chooser without a query or document hash',()=>{
+  assert.equal(reportIssueURL,'https://github.com/cmower/borg/issues/new/choose');
+  assert.equal(releasesURL,'https://github.com/cmower/borg/releases/latest');
 });
 
 test('browser packaging rejects unexpected files before copying any extras', async () => {
