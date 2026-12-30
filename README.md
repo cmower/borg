@@ -115,3 +115,8 @@ The installed editions also support running code locally. Emacs navigation is
 available only in Borg Desktop because browsers reserve some of those shortcuts.
 
 See [browser hosting setup](docs/browser-hosting.md) for deployment and updates.
+
+## Licence
+
+Borg is available under the [MIT licence](LICENSE). Bundled third-party
+software retains its own licences.

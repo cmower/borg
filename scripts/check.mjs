@@ -1,6 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {build} from 'vite';
+import {buildSite} from './build-site.mjs';
 
 // Keep this identical for manual checks and the Git hook. The local checks
 // never replace the files served by a running Borg instance.
@@ -9,7 +10,7 @@ const tests=spawnSync(process.execPath,['--test','test/*.test.mjs','experiments/
 if(tests.error)throw tests.error;
 if(tests.status!==0)process.exit(tests.status??1);
 
-for(const options of [{mode:'production'},{mode:'web',base:'./'}]){
-  console.log('Checking '+options.mode+' build…');
-  await build({...options,build:{write:false}});
-}
+console.log('Checking production build…');
+await build({mode:'production',build:{write:false}});
+console.log('Checking web build, self-hosted ZIP and demo site…');
+await buildSite({write:false});

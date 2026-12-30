@@ -60,6 +60,7 @@ await fs.copyFile(path.join(repo,'packaging','validate-folder.mjs'),path.join(pa
 for(const name of ['desktop-policy.mjs','installation-paths.mjs',...(desktop?['desktop-main.mjs','desktop-preload.cjs','desktop-context-menu.mjs']:[])])await fs.copyFile(path.join(repo,'packaging',name),path.join(payload,name));
 await fs.copyFile(path.join(repo,'public','borg.ico'),path.join(payload,'borg.ico'));
 await fs.copyFile(path.join(repo,'README.md'),path.join(payload,'README.md'));
+await fs.copyFile(path.join(repo,'LICENSE'),path.join(payload,'LICENSE'));
 await fs.writeFile(path.join(payload,'borg-package.json'),JSON.stringify({app:'borg',version,target,node:nodeVersion,edition:desktop?'desktop':'browser',...(desktop?{electron:electronVersion}:{})}));
 await fs.writeFile(path.join(payload,'package.json'),JSON.stringify({name:'borg',version,type:'module',private:true}));
 const require=createRequire(import.meta.url);

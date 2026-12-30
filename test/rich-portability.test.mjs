@@ -44,6 +44,34 @@ test('search returns literal highlighted-text snippets and exact folded-section 
   const result=searchDocument('a.borg',doc,'needle [x]')[0];assert.equal(result.sectionId,doc.sections[0].children[0].id);assert.ok(result.snippet.startsWith('…'));assert.match(result.snippet,/needle \[x\]/);assert.ok(result.snippet.length<300);
   assert.equal(searchDocument('a.borg',doc,'not here').length,0);
 });
+test('library ZIP omits images used only in history or Trash without deleting local originals',async t=>{
+  const store = await fixture(t);
+  const images = [];
+  for (const id of ['past','trash','archive']) {
+    const {src} = await store.image(Buffer.concat([png, Buffer.from(id)]),'image/png');
+    const {revision} = await store.save(id+'.borg',richDocument(src),null);
+    if (id==='past') await store.save('past.borg',newDocument('Edited'),revision);
+    if (id==='trash') await store.trash('trash.borg',revision);
+    if (id==='archive') await store.setArchived('archive.borg',true,revision);
+    images.push('assets/'+src.split('/').at(-1));
+  }
+  const files = unpackArchive(await exportArchive(store));
+  assert.deepEqual(Object.keys(files).filter(name=>name.startsWith('assets/')), [images[2]]);
+  for (const image of images) await fs.access(path.join(store.root,image));
+});
+test('portable exports exclude interpreter paths and stale document names',async t=>{
+  const store=await fixture(t),doc=newDocument('Calculation');
+  doc.sections[0].body.content=[{type:'codeBlock',attrs:{language:'python',pythonInterpreter:'/local/test-bin/python'},content:[{type:'text',text:'print(1)'}]}];
+  await store.save('calculation.borg',doc,null);
+  await store.saveWorkspace({order:['removed.borg','calculation.borg'],pinned:['removed.borg'],
+    folders:[{id:'folder',name:'Notes',parentId:''}],documentFolders:{'removed.borg':'folder'}},null);
+  const files=unpackArchive(await exportArchive(store));
+  assert.doesNotMatch(Buffer.from(files['.workspace.json']).toString(),/removed/);
+  const code=JSON.parse(Buffer.from(files['calculation.borg'])).sections[0].body.content[0];
+  assert.deepEqual(code.attrs,{language:'python'});
+  assert.equal(code.content[0].text,'print(1)');
+  assert.equal((await store.read('calculation.borg')).document.sections[0].body.content[0].attrs.pythonInterpreter,'/local/test-bin/python');
+});
 test('library ZIP round-trip preserves images, rich bodies, references, pins and order without overwriting',async t=>{
   const source=await fixture(t),target=await fixture(t),src=(await source.image(png,'image/png')).src,doc=richDocument(src);
   await source.save('research.borg',doc,null);const second=newDocument('References');second.sections[0].body.content=[{type:'paragraph',content:[{type:'text',text:'Equation 1',marks:[{type:'link',attrs:{href:documentHref('research.borg',doc.sections[0].id,referenceTargets(doc).find(t=>t.kind==='Equation').targetId)}}]}]}];

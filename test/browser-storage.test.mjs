@@ -11,7 +11,7 @@ import {directoryHandle} from './helpers/directory-handle.mjs';
 import {BrowserFileSystem} from '../src/browser/filesystem.mjs';
 import {procurementTemplate} from '../lib/templates.mjs';
 
-let temp,openLibrary;
+let temp,openLibrary,closeLibrary;
 before(async()=>{
   temp=await fs.mkdtemp(path.join(os.tmpdir(),'borg-browser-test-'));
   // Bundle exactly the production storage adapter and its shared Store dependencies.
@@ -19,7 +19,7 @@ before(async()=>{
     resolve:{alias:{'node:fs/promises':fileURLToPath(new URL('../src/browser/filesystem.mjs',import.meta.url)),'node:crypto':fileURLToPath(new URL('../src/browser/crypto.mjs',import.meta.url)),'node:path':'path-browserify'}},
     define:{'process.platform':JSON.stringify('browser')},
     build:{outDir:path.join(temp,'bundle'),minify:false,lib:{entry:fileURLToPath(new URL('../src/browser/api.mjs',import.meta.url)),formats:['es'],fileName:()=> 'api.mjs'}}});
-  ({openLibrary}=await import(pathToFileURL(path.join(temp,'bundle/api.mjs'))));
+  ({openLibrary,closeLibrary}=await import(pathToFileURL(path.join(temp,'bundle/api.mjs'))));
 });
 after(async()=>{await fs.rm(temp,{recursive:true,force:true});});
 async function library(t){
@@ -109,4 +109,38 @@ test('browser cancellation persists a separate date and shares closed task data 
   const result=await api('/api/tasks/batch','POST',{groups:[{id:created.id,revision:saved.revision,sectionIds:[created.document.sections[0].id]}],status:'CANCELLED'});
   assert.equal(result.errors.length,0);const task=(await api('/api/documents')).documents.find(d=>d.id===created.id).tasks[0];assert.equal(task.status,'CANCELLED');assert.match(task.cancelledOn,/^\d{4}-\d{2}-\d{2}$/);assert.equal(task.completedOn,undefined);
   assert.equal((await desktop.read(created.id)).document.sections[0].cancelledOn,task.cancelledOn);
+});
+
+
+test('disconnect invalidates requests to the previously opened folder',async t=>{
+  const {api} = await library(t);
+  closeLibrary();
+  await assert.rejects(api('/api/documents'),e=>e.status===409);
+});
+
+test('the demo edits in memory, exercises the same Store and starts fresh on reload', async () => {
+  const {demoLibrary} = await import('../src/browser/demo.mjs');
+  const open = async () => {
+    const {root,locks} = demoLibrary('2026-12-31');
+    const request = await openLibrary(root, {locks});
+    return async (url,method='GET',data) => {
+      const response = await request('/api/'+url, {method, body:JSON.stringify(data)});
+      const result = await response.json();
+      assert.equal(response.ok,true,result.error);
+      return result;
+    };
+  };
+  const api = await open();
+  const {documents,errors} = await api('documents');
+  assert.deepEqual(errors, []);
+  assert.equal(documents[0].id,'lunch.borg');
+  assert.ok(documents.some(file=>file.archived));
+  assert.ok(documents.flatMap(file=>file.tasks).some(t=>t.deadline==='2027-01-01'));
+  const initial = await api('document/lunch.borg');
+  initial.document.title = 'Temporary edits';
+  await api('document/lunch.borg','PUT',initial);
+  assert.equal((await api('document/lunch.borg')).document.title, 'Temporary edits');
+  const fresh = await open();
+  assert.equal((await fresh('document/lunch.borg')).document.title, 'A collective lunch');
+  assert.deepEqual(await fresh('code/capabilities'),{browser:true});
 });

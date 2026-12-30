@@ -1,5 +1,6 @@
 {
   "name": "borg",
+  "license": "MIT",
   "version": "2.2.1",
   "private": true,
   "type": "module",
@@ -15,6 +16,8 @@
     "package": "node scripts/package.mjs",
     "build:web": "vite build --mode web --outDir dist-web --base ./",
     "package:web": "node scripts/package-web.mjs",
+    "build:site": "node scripts/build-site.mjs",
+    "preview:site": "node scripts/preview-site.mjs",
     "desktop": "node scripts/desktop.mjs"
   },
   "dependencies": {

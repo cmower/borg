@@ -7,10 +7,15 @@ import {exportArchive,importArchive,archiveLimits} from '../../lib/archive.mjs';
 import {searchStore} from '../../lib/search.mjs';
 import {visitBody} from '../../lib/references.mjs';
 import fs,{mountDirectory} from './filesystem.mjs';
-import {assetURL,rememberImage,setLocalHandler} from '../client.mjs';
+import {assetURL,rememberImage,resetLibrary,setLocalHandler} from '../client.mjs';
 import packageInfo from '../../package.json';
 
 let session=0;
+export function closeLibrary() {
+  session++;
+  mountDirectory(null);
+  resetLibrary();
+}
 export async function openLibrary(handle, {locks=globalThis.navigator.locks}={}) {
   const openedSession=++session;
   const store=new Store('/library');

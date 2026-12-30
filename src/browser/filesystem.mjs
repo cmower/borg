@@ -77,5 +77,5 @@ export class BrowserFileSystem {
   }
 }
 let current;
-export function mountDirectory(handle) { current = new BrowserFileSystem(handle); }
+export function mountDirectory(handle) { current = handle ? new BrowserFileSystem(handle) : undefined; }
 export default new Proxy({}, {get:(_,key)=>{if(!current)throw new Error('Choose a folder first.');const value=current[key];return typeof value==='function'?value.bind(current):value;}});

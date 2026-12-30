@@ -1,10 +1,39 @@
 import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {FolderOpen,ArrowRight,ShieldCheck} from 'lucide-react';
+import {FolderOpen,ArrowRight,ShieldCheck,RotateCcw,ArrowLeft} from 'lucide-react';
 import {connection} from './connection.mjs';
-import {openLibrary} from './api.mjs';
-import {appBase,resetLibrary} from '../client.mjs';
+import {closeLibrary,openLibrary} from './api.mjs';
+import {appBase} from '../client.mjs';
 import './web.css';
+
+const page = document.documentElement.dataset.borgPage;
+
+function Demo({App}) {
+  const [ready,setReady] = useState(false);
+  const [error,setError] = useState('');
+  useEffect(() => {
+    (async () => {
+      const {demoLibrary} = await import('./demo.mjs');
+      const {root, locks} = demoLibrary();
+      await openLibrary(root, {locks});
+      setReady(true);
+    })().catch(() => setError('Could not start the demo. Please reload this page in an up-to-date browser.'));
+    const restore = event => { if (event.persisted) location.reload(); };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
+  return <>
+    <nav className="demo-bar" aria-label="Demo controls">
+      <a href="/"><ArrowLeft size={15}/> Home</a>
+      <span><strong>Demo</strong> · Edits reset on reload</span>
+      <button onClick={() => { if (confirm('Reset the demo? Any edits to this sample library will be lost.')) location.reload(); }}>
+        <RotateCcw size={14}/> Reset
+      </button>
+      <a href="/open/">Open Borg <ArrowRight size={15}/></a>
+    </nav>
+    {ready ? <App demo/> : <p className="demo-loading" role="status">{error || 'Opening sample documents…'}</p>}
+  </>;
+}
 
 function BrowserStart({App}) {
   const supported=window.isSecureContext&&!!window.showDirectoryPicker&&!!navigator.locks&&!!window.indexedDB;
@@ -12,7 +41,7 @@ function BrowserStart({App}) {
   async function connect(folder,remember=false) {
     setBusy(true);setError('');
     try {await openLibrary(folder);if(remember)await connection('set',folder);setHandle(folder);setReady(true);}
-    catch(e){setError(e.message);}finally{setBusy(false);}
+    catch(e){closeLibrary();setError(e.message);}finally{setBusy(false);}
   }
   useEffect(()=>{if(!supported)return;let alive=true;
     (async()=>{try {const saved=await connection('get');if(!alive)return;setHandle(saved||null);if(saved&&await saved.queryPermission({mode:'readwrite'})==='granted')await connect(saved);else setBusy(false);}catch(e){if(alive){setError('Could not restore the folder connection. Choose your folder again.');setBusy(false);}}})();
@@ -27,24 +56,26 @@ function BrowserStart({App}) {
   }
   async function disconnect(forget=false) {
     if(forget){await connection('delete');setHandle(null);}
-    resetLibrary();setReady(false);setError('');window.history.replaceState(null,'',appBase);
+    closeLibrary();setReady(false);setError('');window.history.replaceState(null,'',appBase);
   }
   if(ready)return <App disconnect={disconnect}/>;
   return <main className="web-welcome"><div className="web-welcome-card">
+    {page === 'open' && <div className="web-links"><a href="/"><ArrowLeft size={15}/> Home</a><a href="/demo/">Try the demo <ArrowRight size={15}/></a></div>}
     <img className="web-logo" src={appBase+'borg.svg'} alt="Borg"/>
-    <div className="eyebrow">BROWSER ORG</div><h1>Welcome aborg<span>!</span></h1>
-    <p className="web-intro">Your notes. Your computer. A little more collective thinking.</p>
+    <h1>Welcome aborg!</h1>
     {supported?<>
-      <p>Choose a folder for your <strong>.borg</strong> files. Use your existing Borg folder, or an empty folder to start fresh. Edits save directly into that folder.</p>
+      <p>Choose your Borg folder or start with an empty one. Borg will save your notes directly in that folder.</p>
       {error&&<p className="web-error" role="alert">{error}</p>}
       {busy?<p role="status">Opening your local library…</p>:<div className="web-connect-actions">
         {handle&&<button className="primary" onClick={reconnect}><ArrowRight size={18}/>Reconnect to {handle.name}</button>}
         <button className={handle?'':'primary'} onClick={choose}><FolderOpen size={18}/>{handle?'Choose another folder':'Choose Borg folder'}</button>
         {handle&&<button onClick={()=>disconnect(true).catch(e=>setError(e.message))}>Forget this folder</button>}
       </div>}
-      <div className="web-privacy"><ShieldCheck size={23}/><p>Files stay on your computer. No accounts, uploads, or analytics. This browser remembers only your folder connection; it may ask you to allow access again.</p></div>
-      <p className="web-footnote">Close the tab when you’re finished. Wait for “Saved locally” first. Code execution is available in the installed app.</p>
+      <div className="web-privacy"><ShieldCheck size={19}/><p>Your files stay on this computer. This browser remembers your folder and may ask for permission again.</p></div>
     </>:<div className="web-unsupported"><h2>Open Borg in desktop Chrome or Edge</h2><p>This edition needs a secure HTTPS website (or localhost) and a browser that can read and edit a selected local folder. You can also use the installed Borg app with your usual browser.</p></div>}
   </div></main>;
 }
-export function start(App){createRoot(document.getElementById('root')).render(<BrowserStart App={App}/>);}
+export function start(App){
+  const Start = page === 'demo' ? Demo : BrowserStart;
+  createRoot(document.getElementById('root')).render(<Start App={App}/>);
+}

@@ -1,0 +1,127 @@
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {
+  ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight,
+  CircleCheck, Download, FileText, FolderOpen, HardDrive, Maximize2,
+  Square as CheckBox, Monitor, Pin, SquareCheck, WifiOff,
+} from 'lucide-react';
+import {sampleLibrary} from '../src/browser/samples.mjs';
+
+const icon = (svg,size=18) => renderToStaticMarkup(React.createElement(svg, {size, strokeWidth:1.8, 'aria-hidden':true}));
+const brand = `<a class="brand" href="/" aria-label="Borg home"><img src="/borg.svg" width="34" height="34" alt="">Borg</a>`;
+const open = `<a class="btn primary" href="/open/">Open Borg</a>`;
+const demo = `<a class="text-link" href="/demo/">Try the demo ${icon(ChevronRight,19)}</a>`;
+const links = [['/docs/','Guide'],['/privacy/','Privacy'],['/download/','Download']];
+const nav = links.map(([url,title])=>`<a href="${url}">${title}</a>`).join('');
+const header = `<header><div class="wrap">${brand}<nav >${nav}</nav></div></header>`;
+const footer = `<footer><div class="wrap"><span>Borg · Browser Org</span><nav><a href="/privacy/">Privacy</a><a href="/LICENSE.txt">MIT licence</a><a href="/notices.txt">Credits</a></nav></div></footer>`;
+const title = 'Borg — Local notes, tasks and agenda in your browser';
+const description = 'Organise notes and tasks in an Org mode–inspired outliner. Open a local folder in your browser or try Borg with sample notes. Free, with no account or uploads.';
+
+function page(name, content, metaDescription=description) {
+  const home = name === '';
+  const label = home ? title : name+' · Borg';
+  return `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#eff8ff">
+<title>${label}</title><meta name="description" content="${metaDescription}">
+<meta property="og:title" content="${label}"><meta property="og:type" content="website">
+<meta property="og:description" content="${metaDescription}">
+<link rel="icon" href="/borg.svg"><link rel="stylesheet" href="/site.css">
+<script defer src="/site.js"></script>
+</head><body class="${home?'home':'guide'}">
+<a class="skip" href="#main">Skip to content</a>${header}
+<main id="main">${home ? content : `<article><a class="back" href="/">← Borg</a><h1>${name}</h1>${content}</article>`}</main>
+${footer}</body></html>`;
+}
+
+// A compact, read-only tour. Only fictional example data is rendered at build time.
+function tour() {
+  const {documents}=sampleLibrary('2026-01-05');
+  const entries=Object.entries(documents).filter(([,doc])=>!doc.archived);
+  const tasks=entries.flatMap(([,doc])=>doc.sections.filter(s=>s.status).map(s=>({...s,doc:doc.title})));
+  const due=tasks.filter(t=>t.status==='TODO').sort((a,b)=>a.deadline.localeCompare(b.deadline));
+  const completed=tasks.filter(t=>t.completedOn);
+  const labels=['Today','Tomorrow','In 2 days','In 3 days','In 4 days','In 5 days'];
+  const badge=task=>`<span class="badge ${task.status}">${task.status}</span>`;
+  const date=task=>`<small>${icon(CalendarDays,14)} ${labels[Number(task.deadline.slice(-2))-5]}</small>`;
+  const outline = entries.map(([id,doc],i)=>`<section data-note="${i}" ${i?'hidden':''}>
+    <h2>${doc.title}</h2>
+    ${doc.sections.map(s=>`<details ${s.collapsed?'':'open'}><summary>${icon(ChevronDown,17)}${s.status?badge(s):''}${s.title}${s.deadline?date(s):''}</summary>
+      ${s.body.content.map(block=>block.type==='paragraph'?`<p>${(block.content||[]).map(t=>t.marks?.length?`<a href="/demo/#document=poll.borg">${t.text}</a>`:t.text).join('')}</p>`:
+        block.type==='taskList'?block.content.map(item=>`<p class="check">${icon(item.attrs.checked?SquareCheck:CheckBox,16)} ${item.content[0].content[0].text}</p>`).join(''):'').join('')}
+    </details>`).join('')}
+    <a class="text-link" href="/demo/#document=${id}">Edit in demo ${icon(ArrowRight,15)}</a>
+  </section>`).join('');
+  return `<div class="tour" aria-label="Borg preview">
+    <div class="window-bar">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div class="views" role="group" aria-label="Preview a view">
+        ${[[BookOpen,'Document'],[CalendarDays,'Agenda'],[ChartNoAxesColumn,'Review']].map(([svg,label],i)=>`<button data-view="${i}" aria-pressed="${!i}">${icon(svg,17)}${label}</button>`).join('')}
+      </div>
+      <a class="expand" href="/demo/" aria-label="Open full demo" title="Open full demo">${icon(Maximize2,17)}</a>
+    </div>
+    <div class="inside" data-pane="0"><aside><h3>${icon(Pin,14)} Pinned</h3>
+      ${entries.map(([,doc],i)=>`${i===1?'<h3>Documents</h3>':''}<button data-pick="${i}" aria-pressed="${!i}">${icon(FileText,17)}${doc.title}</button>`).join('')}
+    </aside>${outline}</div>
+    <section data-pane="1" hidden><h2>Next 7 days</h2>${due.map(t=>`<div class="example">${badge(t)}<b>${t.title}</b><span>${t.doc}</span>${date(t)}</div>`).join('')}</section>
+    <section data-pane="2" hidden><h2>${completed.length} tasks completed</h2>
+    ${completed.map(t=>`<div class="example">${icon(CircleCheck)} <b>${t.title}</b><span>${t.doc}</span></div>`).join('')}</section>
+  </div>`;
+}
+function home() {
+  return page('',`<section class="intro">
+    <h1>Notes and tasks, together.</h1>
+    <p>Borg is a free workspace for your notes and agenda.<br> Your files stay on your computer.</p>
+    <div class="actions">${open}${demo}</div>
+  </section>
+  ${tour()}`);
+}
+
+function guide() {
+  return page('Getting started',`<p class="lead">Borg is an outliner for notes and tasks. Each document lives in a file ending in <code>.borg</code>.</p>
+  <div class="actions">${open}${demo}</div>
+  <h2>Try a sample notebook</h2>
+  <p>Open the demo, click the TODO next to “Book a table for 4,096” and switch to Review. Try editing the packing list or follow the lunch poll link to another note.</p>
+  <p>The demo runs in temporary memory. Reloading starts fresh. Use <strong>Download library ZIP</strong> before leaving if you want to keep your changes. You can import that ZIP into a real library.</p>
+  <h2>Start your own library</h2>
+  <ol><li>Open Borg in desktop Chrome or Edge. Create or select a dedicated folder for your notes. Close other copies of Borg using that folder first.</li>
+  <li>Allow read and write access. Borg creates its workspace files, including a welcome note in a new library.</li>
+  <li>Click the plus beside Documents to make a note. Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
+  <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
+  <h2>Bring your notes along</h2>
+  <p>Use <strong>Import files</strong> for Org files, Borg documents or a ZIP. For linked Org files and images, keep their relative paths in one ZIP. Check the results before setting your originals aside.</p>
+  <h2>Save and back up</h2>
+  <p>Wait for <strong>Saved locally</strong> before closing the tab. Download a library ZIP to move your documents, archived notes, referenced images and workspace settings. For a complete backup including Trash and earlier revisions, copy the entire folder.</p>
+  <p>Prefer an installed app? <a href="/download/">Compare editions</a>.</p>`,'Try the Borg demo, open a local folder, create tasks, import Org files and back up your library.');
+}
+
+function privacy(){
+  return page('Privacy',`<p class="lead">Borg has no sign-in, tracking scripts or advertising. The web editor works directly with files on your computer.</p>
+  <h2>When you visit</h2><p>Your browser requests the website files. The hosting provider can see normal request information such as your IP address and may keep access logs. Borg sets no tracking cookies and loads its fonts, artwork and scripts from this site.</p>
+  <h2>When you try the demo</h2><p>The sample library is held in the tab’s memory. It never reconnects to your saved folder. Refresh to reset the demo. Files that you explicitly download remain on your device.</p>
+  <h2>When you open a folder</h2>
+  <p>Borg asks for read and write access to a folder you select. Use a dedicated folder. Documents, images, settings, revision history and Trash live there. Borg does not upload them. The web editor disables outgoing API connections and cannot run code snippets.</p>
+  <p>This browser remembers a reference to the folder and may reopen it automatically if permission still applies. Choose <strong>Change / disconnect folder</strong>, then <strong>Forget this folder</strong> to remove that reference. You can also revoke access in your browser’s site settings.</p>
+  <h2>What stays on disk</h2>
+  <p>Borg files are not encrypted by the app. Backups, shared devices and synced folders follow your own system settings. Removing a note can leave earlier revisions or image files in the library. A library ZIP includes archived documents. Review it before sharing.</p>
+  <h2>Other software</h2>
+  <p>Opening an external link contacts that site. Browser extensions, enhanced spelling services and operating system features follow their own privacy settings. The installed desktop app may download spelling dictionaries. Only run code you trust in installed editions. It runs with your account’s permissions.</p>
+  <a href="/docs/" class="text-link">Read the guide ${icon(ArrowRight)}</a>`,'Learn what the Borg demo remembers, how folder access works, and where your files, settings and backups live.');
+}
+
+function downloads(){
+  return page('Download Borg',`<p class="lead">Choose how to work. The same library opens in all three editions.</p>
+    <h2>${icon(FolderOpen,24)} In your browser</h2><p>Open a folder in desktop Chrome or Edge. You can also try the demo without granting file access.</p>
+    <div class="actions">${open}<a class="btn" href="/demo/">Try the demo</a></div>
+    <h2>${icon(Monitor,24)} Borg Desktop</h2><p>A dedicated window with optional Emacs navigation. Runs locally on Windows, macOS and Linux.</p>
+    <h2>${icon(WifiOff,24)} Local browser app</h2><p>Install Borg on your computer and use your preferred browser without an internet connection. Both installed editions support running trusted code with local tools.</p>
+    <p class="note">Desktop and local browser installers are in private testing. The web edition is available to try now.</p>
+    <h2>${icon(HardDrive,24)} Host it yourself</h2><p>Extract the browser edition on a static HTTPS host. The ZIP includes setup instructions and licences. It contains the editor only.</p>
+    <a class="btn" download href="/Borg-browser.zip">${icon(Download)} Download browser ZIP</a>`,'Use Borg in your browser, download the self-hosted editor or compare the two installed editions.');
+}
+
+export function pages(){
+  return {'index.html':home(),'docs/index.html':guide(),'privacy/index.html':privacy(),'download/index.html':downloads()};
+}

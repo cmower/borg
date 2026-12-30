@@ -82,4 +82,10 @@ function CodeBlockView({node,updateAttributes}) {
   </NodeViewWrapper>;
 }
 
-export const BorgCodeBlock=CodeBlockLowlight.extend({addAttributes(){return {...this.parent?.(),pythonInterpreter:{default:'',parseHTML:element=>element.getAttribute('data-python-interpreter')||'',renderHTML:attrs=>attrs.pythonInterpreter?{'data-python-interpreter':attrs.pythonInterpreter}:{}}};},addNodeView(){return ReactNodeViewRenderer(CodeBlockView);}}).configure({lowlight,defaultLanguage:'plaintext',enableTabIndentation:true,tabSize:4});
+export const BorgCodeBlock=CodeBlockLowlight.extend({
+  addAttributes(){
+    // Keep the local interpreter selection out of rich clipboard HTML.
+    return {...this.parent?.(),pythonInterpreter:{default:'',rendered:false,parseHTML:()=>''}};
+  },
+  addNodeView(){return ReactNodeViewRenderer(CodeBlockView);},
+}).configure({lowlight,defaultLanguage:'plaintext',enableTabIndentation:true,tabSize:4});

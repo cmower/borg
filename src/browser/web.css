@@ -1,3 +1,39 @@
-.web-welcome{min-height:100vh;display:grid;place-items:center;padding:36px 24px;background:linear-gradient(145deg,#f1f8ff,#fff 65%);color:#35546e}
-.web-welcome-card{max-width:650px;width:100%;padding:40px 46px;background:#fff;border:1px solid #dcebf8;border-radius:20px;box-shadow:0 20px 70px #2447650a}
-.web-logo{width:72px;height:72px;margin-bottom:28px}.web-welcome h1{font-size:48px;margin:12px 0}.web-welcome h1 span{color:#60a7dc}.web-welcome p{line-height:1.8}.web-intro{font-size:18px;margin-bottom:26px}.web-connect-actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0}.web-connect-actions button{display:inline-flex;align-items:center;gap:9px;padding:11px 16px;border:1px solid #cfe4f5;border-radius:7px}.web-privacy{display:flex;gap:14px;align-items:flex-start;border-top:1px solid #e4eff8;padding-top:24px;margin-top:30px}.web-privacy svg{flex-shrink:0;margin-top:6px}.web-privacy p{margin:0;font-size:13px}.web-footnote{font-size:12px;color:#728fa8}.web-error{background:#fff1ed;color:#924b3f;padding:12px;border-radius:8px}.web-unsupported{border-top:1px solid #e4eff8;margin-top:25px;padding-top:12px}@media(max-width:600px){.web-welcome-card{padding:25px}.web-welcome h1{font-size:38px}}
+.web-welcome{min-height:100dvh;display:grid;place-items:center;padding:26px;background:#fff;color:#555b64;font:17px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif}
+.web-welcome-card{max-width:460px;text-align:center}
+.web-logo{width:65px;height:65px}
+.web-welcome h1{color:#181a1f;letter-spacing:-.045em;font-size:clamp(32px,5vw,46px);font-weight:620;margin:18px 0 12px}
+.web-welcome p{margin:0}
+.web-connect-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;margin:28px 0}
+.web-connect-actions button{display:inline-flex;align-items:center;gap:8px;border-radius:40px;padding:11px 20px;color:#096aca;font-size:16px;overflow-wrap:anywhere}
+.web-connect-actions button.primary{background:#086ed4;color:white}
+.web-connect-actions button.primary:hover{background:#005cb8}
+.web-privacy{display:flex;align-items:flex-start;gap:8px;border-top:1px solid #e4eaf0;padding:20px 10px;text-align:left;font-size:14px;color:#5f6875}
+.web-privacy svg{flex-shrink:0;margin-top:2px}
+.web-error{background:#fff1ed;color:#924b3f;padding:12px;border-radius:8px}
+.web-unsupported h2{font-size:22px}
+
+
+.web-links,.web-links a,.demo-bar,.demo-bar a,.demo-bar button{display:flex;align-items:center;gap:7px}
+.web-links{justify-content:space-between;margin-bottom:65px}
+.web-links a{color:#256ba5;font-size:14px;text-decoration:none}
+.demo-loading{text-align:center;padding:80px 24px}
+.demo-bar{position:sticky;top:0;z-index:30;height:42px;background:#153d61;color:#f5fbff;font-size:13px;padding:0 20px;gap:22px}
+.demo-bar a{color:inherit;text-decoration:none}
+.demo-bar button{margin-left:auto;padding:4px;color:inherit;background:transparent}
+.demo-bar a:last-child{font-weight:600;color:#b1ddff}
+.demo-bar strong{color:#b1ddff}
+.demo-bar a:hover,.demo-bar button:hover,.web-links a:hover{text-decoration:underline}
+.demo-bar+.app{min-height:calc(100dvh - 42px)}
+.demo-bar+.app .sidebar{top:42px;height:calc(100dvh - 42px)}
+.demo-bar+.app .fixed-top{top:42px}
+@media(max-width:760px){
+ .demo-bar{gap:10px;padding:0 9px;font-size:12px}
+ .demo-bar svg{display:none}
+ .demo-bar a:last-child{white-space:nowrap}
+ .app .topbar .main-nav{justify-content:flex-start;overflow-x:auto}
+ .app .topbar .main-nav button{white-space:nowrap;flex-shrink:0}
+}
+@media(max-width:450px){.demo-bar button{font-size:0;gap:0}.demo-bar button svg{display:inline}}
+@media print{.demo-bar{display:none}}
+
+@media(max-width:450px){.app .document-title{font-size:clamp(22px,7.8vw,31px);letter-spacing:-.04em}}

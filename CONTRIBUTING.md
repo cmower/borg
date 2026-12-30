@@ -9,6 +9,21 @@ To run this check before each branch push, use
 custom Git hooks, call `node scripts/check.mjs` from your existing pre-push
 hook instead. Ordinary pushes use no GitHub Actions runners.
 
+## Local website preview
+
+Run `pnpm run build:site`, then `pnpm run preview:site`. Open
+[the local site](http://127.0.0.1:4178/). Stop with Ctrl+C. The preview
+server only serves the static files in `dist-site/`. It has no document API.
+The homepage and demo use fictional examples from `src/browser/samples.mjs`.
+The demo uses a fresh in-memory directory and skips saved folder connections.
+Open Borg uses a real folder with read/write permission.
+
+The self-hosted ZIP is just the editor. The full website build also includes
+the landing page, demo, guide, privacy page, downloads and a static host
+`_headers` file. Check the live host honours the headers before launch.
+Never serve the source tree, an installed app's server or a document folder.
+The preview and builds do not deploy or change GitHub visibility.
+
 ## Publishing
 
 1. Update the version in `package.json` and add its entry in `CHANGELOG.md`.
