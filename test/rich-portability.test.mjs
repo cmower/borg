@@ -99,6 +99,39 @@ test('Org tables and display equations import as editable rich blocks',()=>{
   const {document}=importOrg('* Data\n#+CAPTION: Sample\n| X | Y |\n|---+---|\n| 1 | 2 |\n\n\\[\n\\frac{a}{b}\n\\]');validateDocument(document);
   assert.equal(document.sections[0].body.content[0].attrs.caption,'Sample');assert.equal(document.sections[0].body.content[1].type,'equation');
 });
+test('Org ZIP restores named blocks and their links without showing internal labels',async t=>{
+  const source=await fixture(t), target=await fixture(t);
+  const {src}=await source.image(png,'image/png');
+  const doc=richDocument(src), part=doc.sections[0];
+  const ids=part.body.content.slice(1).map(n=>n.attrs.referenceId);
+  const link=(id)=>({type:'paragraph',content:[{type:'text',text:'See results',
+    marks:[{type:'link',attrs:{href:documentHref('results.borg',part.id,id)}}]}]});
+  part.body.content.push(link(ids[1]));
+  const index=newDocument('Index');
+  index.sections[0].body.content=ids.map(link);
+  await source.save('results.borg',doc,null);
+  await source.save('index.borg',index,null);
+  const {results}=await importArchive(target,await exportArchive(source,{org:true}));
+  const restored=async name=>{
+    const result=results.find(r=>r.name===name);
+    assert.deepEqual(result.warnings,[]);
+    assert.ok(result.ok);
+    return (await target.read(result.id)).document.sections[0];
+  };
+  const result=await restored('results.org'), contents=result.body.content;
+  assert.doesNotMatch(JSON.stringify(contents),/#\+NAME:/);
+  assert.deepEqual(contents.slice(1,4).map(n=>n.attrs.referenceId),ids);
+  const destinations=(await restored('index.org')).body.content;
+  for (const [i,p] of destinations.entries()) {
+    assert.equal(p.content[0].marks[0].attrs.href,documentHref('results.borg',result.id,ids[i]));
+  }
+  assert.equal(contents.at(-1).content[0].marks[0].attrs.href,documentHref('results.borg',result.id,ids[1]));
+  for(const label of ['custom-name','borg-ref-unattached']){
+    const input=importOrg('* Note\n#+NAME: '+label+'\nAn ordinary paragraph');
+    assert.ok(JSON.stringify(input.document).includes('#+NAME: '+label));
+    assert.ok(input.warnings.length);
+  }
+});
 test('Org ZIP includes active and archived notes with their images but omits private workspace and trash data',async t=>{
   const store=await fixture(t), {src}=await store.image(png,'image/png');
   const doc=newDocument('Field notes');
