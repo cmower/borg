@@ -1,8 +1,93 @@
-import React, { useState } from 'react';
-import { X, Upload, FileText, ImagePlus, Check } from 'lucide-react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronRight, FileArchive, Files, FileText, FolderOpen, ImagePlus, Upload, X } from 'lucide-react';
 import {zipSync} from 'fflate';
-export function ImportDialog({ close, upload, create, importZip }) {
+
+function TransferDialog({ title, action, busy, close, children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  function cycleFocus(event) {
+    if (event.key !== 'Tab') return;
+    const buttons = ref.current.querySelectorAll('button:enabled');
+    const first = buttons[0], last = buttons[buttons.length - 1];
+    if (!first || !ref.current.contains(document.activeElement) ||
+        document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
+    }
+  }
+  return <dialog ref={ref} className="library-transfer" role="dialog" aria-modal="true" aria-labelledby="transfer-title"
+    onKeyDown={cycleFocus}
+    onCancel={e=>{e.preventDefault();if(!busy)close();}}
+    onClick={e=>{if(e.target===e.currentTarget&&!busy)close();}}>
+    <div className="transfer-content">
+      <h2 id="transfer-title">{title}</h2>
+      {children}
+      <button type="button" className="transfer-close" aria-label={'Close '+action} disabled={busy} onClick={close}><X size={19}/></button>
+    </div>
+  </dialog>;
+}
+
+function Choice({ icon: Icon, label, children, disabled, onClick }) {
+  const description = useId();
+  return <button type="button" className="transfer-choice" aria-label={label} aria-describedby={description} disabled={disabled} onClick={onClick}>
+    <Icon size={20} aria-hidden="true"/>
+    <span><strong>{label}</strong><small id={description}>{children}</small></span>
+    <ChevronRight size={16} aria-hidden="true"/>
+  </button>;
+}
+
+function Picker({ directory, accept, select, ...choice }) {
+  const input = useRef(null);
+  return <>
+    <Choice {...choice} onClick={()=>input.current.click()}/>
+    <input ref={input} type="file" hidden multiple accept={accept} webkitdirectory={directory ? '' : undefined}
+      disabled={choice.disabled} onChange={e=>{
+        const selection = [...e.target.files];
+        e.target.value = '';
+        if(selection.length)select(selection);
+      }}/>
+  </>;
+}
+
+export function LibraryExportDialog({ close, download, busy }) {
+  const [error,setError] = useState('');
+  async function save(org) {
+    setError('');
+    try { await download(org); close(); }
+    catch(e) { setError(e.message || 'Could not download the library.'); }
+  }
+  return <TransferDialog title="Export library" action="export" busy={busy} close={close}>
+    <Choice icon={FileArchive} label="Download library ZIP" disabled={busy} onClick={()=>save(false)}>
+      Keep your .borg files, folders, pins and order.
+    </Choice>
+    <Choice icon={FileText} label="Export library as .org (ZIP)" disabled={busy} onClick={()=>save(true)}>
+      Open a copy in Emacs with links between documents.
+    </Choice>
+    <p>Both include archived notes and available images. Trash and earlier revisions stay on this device.</p>
+    {busy&&<p role="status">Preparing ZIP…</p>}
+    {error&&<p role="alert">{error}</p>}
+  </TransferDialog>;
+}
+
+const isDocument = file => /\.(org|borg)$/i.test(file.name);
+const isImage = file => /\.(png|jpe?g|gif|webp)$/i.test(file.name);
+
+export function ImportDialog({ close, importZip }) {
   const [files,setFiles]=useState([]),[assets,setAssets]=useState([]),[report,setReport]=useState([]),[busy,setBusy]=useState(false);
+  const [folder,setFolder]=useState(false);
+  function choose(selection, directory=false) {
+    const documents=selection.filter(f=>isDocument(f)||(!directory&&/\.zip$/i.test(f.name)));
+    setFolder(directory);
+    setFiles(documents);
+    setAssets(directory&&documents.length ? selection.filter(isImage) : []);
+    setReport(documents.length ? [] : [{name:'Selection',ok:false,warnings:[
+      directory ? 'No .org or .borg files found in this folder.' : 'Choose .org, .borg or .zip files.'
+    ]}]);
+  }
   async function run(){
     setBusy(true);const results=[];
     try {
@@ -23,7 +108,32 @@ export function ImportDialog({ close, upload, create, importZip }) {
         catch(e){results.push({name:file.name,ok:false,warnings:[e.message]});}setReport([...results]);
       }
     }catch(e){results.push({name:'Import',ok:false,warnings:[e.message]});setReport(results);}
-    finally{setBusy(false);setFiles([]);}
+    finally{setBusy(false);setFiles([]);setAssets([]);}
   }
-  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!busy)close();}} onKeyDown={e=>{if(e.key==='Escape'&&!busy)close();}}><div className="modal import-modal" role="dialog" aria-modal="true" aria-labelledby="import-title"><button className="modal-close" aria-label="Close import" disabled={busy} onClick={close}><X/></button><div className="eyebrow">BRING YOUR NOTES WITH YOU</div><h2 id="import-title">Assimilate old ideas</h2><p>Import Org mode or Borg documents, or a ZIP containing them and their images. Existing documents are kept; imports get new filenames when needed.</p><label className="import-picker"><FileText size={19}/>Choose .org, .borg, or .zip files<input type="file" multiple accept=".org,.borg,.zip" disabled={busy} onChange={e=>setFiles([...e.target.files])}/></label>{files.length>0&&<p className="import-selection">{files.map(f=>f.name).join(', ')}</p>}<h3>Include your images <span>(optional)</span></h3><p>Select the images linked by your Org files, or select a folder containing your Org files and their images. PNG, JPEG, GIF, and WebP are supported.</p><label className="import-picker"><ImagePlus size={18}/>Choose images<input type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple disabled={busy} onChange={e=>setAssets([...e.target.files])}/></label><label className="import-picker">Or choose a folder<input type="file" webkitdirectory="" multiple disabled={busy} onChange={e=>{const selected=[...e.target.files];setAssets(selected.filter(f=>/\.(png|jpe?g|gif|webp)$/i.test(f.name)));setFiles(selected.filter(f=>/\.(org|borg)$/i.test(f.name)));}}/></label>{assets.length>0&&<p className="import-selection">{assets.length} image files selected</p>}<p className="import-detail">Headings, tasks, priorities, dates, tags, lists, links, and basic formatting are converted. Tables become editable tables. Checklists, note timestamps, and supported repeat schedules are converted. Links between selected documents are resolved together. Planning dates use calendar days; unsupported content stays visible as text.</p>{report.map((r,i)=><div className={'import-report '+(r.ok?'success':'failed')} key={i}><strong>{r.ok?<Check size={15}/>:<X size={15}/>} {r.name}: {r.ok?'imported':'not imported'}</strong>{r.warnings.map((w,j)=><p key={j}>{w}</p>)}</div>)}<button className="primary" disabled={busy||!files.length} onClick={run}><Upload size={16}/> {busy?'Importing…':`Import ${files.length||''} document${files.length===1?'':'s'}`}</button></div></div>;
+  return <TransferDialog title="Assimilate old ideas" action="import" busy={busy} close={close}>
+    <Picker icon={Files} label="Choose files" accept=".org,.borg,.zip" disabled={busy} select={choose}>
+      Open .org, .borg or ZIP files, including backups.
+    </Picker>
+    <Picker icon={FolderOpen} label="Choose a folder" directory disabled={busy} select={files=>choose(files,true)}>
+      Import .org and .borg files with their images.
+    </Picker>
+    {!folder&&files.some(isDocument)&&<Picker icon={ImagePlus} label="Choose images" accept="image/png,image/jpeg,image/gif,image/webp" disabled={busy} select={setAssets}>
+      Optionally add linked PNG, JPEG, GIF or WebP files.
+    </Picker>}
+    <p>Imports create local copies. Your existing documents stay unchanged.</p>
+    {files.length>0&&<div className="transfer-selection">
+      <span role="status">{files.length===1?files[0].name:files.length+' files selected'}
+        {assets.length>0&&(' · '+assets.length+(assets.length===1?' image':' images'))}
+      </span>
+      <button type="button" className="primary" disabled={busy} onClick={run}>
+        <Upload size={16}/>{busy?'Importing…':'Import'}
+      </button>
+    </div>}
+    <div aria-live="polite" className="transfer-results">
+      {report.map((r,i)=><div className={r.ok?'success':'failed'} key={i}>
+        <strong>{r.ok?<Check size={15}/>:<X size={15}/>} {r.name} · {r.ok?'Imported':'Not imported'}</strong>
+        {r.warnings.map((warning,j)=><p key={j}>{warning}</p>)}
+      </div>)}
+    </div>
+  </TransferDialog>;
 }

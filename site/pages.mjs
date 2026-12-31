@@ -24,7 +24,7 @@ const footer = `<footer><div class="wrap"><div class="byline">
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
 </nav></div></footer>`;
 const title = 'Borg — Local notes, tasks and agenda in your browser';
-const description = 'Organise notes and tasks in an Org mode–inspired outliner. Open a local folder in your browser or try Borg with sample notes. Free, with no account or uploads.';
+const description = 'Keep notes and tasks on your computer. Import and export .org files in your browser or use Borg Desktop for Windows, macOS and Linux. Free, with no sign-up.';
 
 function page(name, content, metaDescription=description) {
   const home = name === '';
@@ -83,16 +83,20 @@ function home() {
     <h1>Notes and tasks, together.</h1>
     <p>Edit notes in your browser. Your files stay on your computer.<br> Free to use. No sign-up or installation required.</p>
     <div class="actions">${open}${demo}</div>
+    <div class="options">
+      <a href="/docs/#org-files">${icon(FileText,16)}Import and export .org files</a>
+      <a href="/download/#desktop">${icon(Monitor,16)}Borg Desktop for Windows, macOS and Linux</a>
+    </div>
   </section>
   ${tour()}`);
 }
 
 function guide() {
-  return page('Getting started',`<p class="lead">Borg is an outliner for notes and tasks. Each document lives in a file ending in <code>.borg</code>.</p>
+  return page('Getting started',`<p class="lead">Borg keeps your notes and tasks together. Each document lives in a <code>.borg</code> file.</p>
   <div class="actions">${open}${demo}</div>
   <h2>Try a sample notebook</h2>
   <p>Open the demo, click the TODO next to “Book a table for 4,096” and switch to Review. Try editing the packing list or follow the lunch poll link to another note.</p>
-  <p>The demo runs in temporary memory. Reloading starts fresh. Use <strong>Download library ZIP</strong> before leaving if you want to keep your changes. You can import that ZIP into a real library.</p>
+  <p>Reloading the demo clears your edits. To keep them, choose <strong>Export</strong> → <strong>Download library ZIP</strong> before leaving. You can import that ZIP into your own library.</p>
   <h2>Start your own library</h2>
   <p><strong>Firefox</strong> saves your library in this browser on this device. Choose <strong>Open browser library</strong> to start or <strong>Import files</strong> to bring in copies. Your originals stay unchanged. Return to the same web address in the same browser profile to reopen your library.</p>
   <p><strong>Desktop Chrome and Edge</strong> can edit files in a folder you choose. Close other copies of Borg using that folder first, then grant read and write access.</p>
@@ -100,11 +104,12 @@ function guide() {
   <ol>
   <li>Click the plus beside Documents to make a note. Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
   <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
-  <h2>Bring your notes along</h2>
-  <p>Use <strong>Import files</strong> for Org files, Borg documents or a ZIP. For linked Org files and images, keep their relative paths in one ZIP. Check the results before setting your originals aside.</p>
-  <p>To open your notes in Emacs, choose <strong>Download .org</strong> from the menu beside the document title. For linked documents and images, choose <strong>Export library as .org (ZIP)</strong> in the sidebar and extract the whole ZIP. It includes archived documents. Org exports are snapshots. They don’t sync with the originals or preserve every visual style.</p>
+  <h2 id="org-files">Import and export Org files</h2>
+  <p>Choose <strong>Import</strong> in the sidebar to bring in <code>.org</code> files, Borg documents or a ZIP. Borg converts Org files to local <code>.borg</code> copies and leaves the originals untouched. For linked files and images, use <strong>Choose a folder</strong> or keep the folder structure in one ZIP.</p>
+  <p>To open a document in Emacs, choose <strong>Download .org</strong> from the menu beside its title. For the whole library, choose <strong>Export</strong> → <strong>Export library as .org (ZIP)</strong> in the sidebar. Extract the entire ZIP to keep links and images together. It includes archived documents.</p>
+  <p>Org exports are snapshots. They don’t sync with the originals or preserve every visual style.</p>
   <h2>Save and back up</h2>
-  <p>Wait for <strong>Saved in browser</strong> or <strong>Saved locally</strong> before closing the tab. Use <strong>Download library ZIP</strong> to keep a copy of your documents, archived notes, referenced images and workspace settings. In Firefox, back up regularly and before clearing site data. The ZIP excludes Trash and earlier revisions.</p>
+  <p>Wait for <strong>Saved in browser</strong> or <strong>Saved locally</strong> before closing the tab. Choose <strong>Export</strong> → <strong>Download library ZIP</strong> to keep a copy of your documents, archived notes, referenced images and workspace settings. In Firefox, back up regularly and before clearing site data. The ZIP excludes Trash and earlier revisions.</p>
   <p>Prefer an installed app? <a href="/download/">Compare editions</a>.</p>`,'Try the Borg demo, open a local folder, create tasks, import Org files and back up your library.');
 }
 
@@ -117,7 +122,7 @@ function privacy(){
   <p>Borg asks for read and write access to a folder you select. Use a dedicated folder. Documents, images, settings, revision history and Trash live there. Borg does not upload them. The web editor disables outgoing API connections and cannot run code snippets.</p>
   <p>This browser remembers a reference to the folder and may reopen it automatically if permission still applies. Choose <strong>Change / disconnect folder</strong>, then <strong>Forget this folder</strong> to remove that reference. You can also revoke access in your browser’s site settings.</p>
   <h2>When you use a browser library</h2>
-  <p>Firefox stores your library locally in site data, including images, history and Trash. Imported files are copied into this library. Other devices, profiles and web addresses have separate storage. Clearing site data, running low on storage or closing a private window can remove your notes. Use <strong>Download library ZIP</strong> for backups. Borg never uploads your library.</p>
+  <p>Firefox stores your library locally in site data, including images, history and Trash. Imported files are copied into this library. Other devices, profiles and web addresses have separate storage. Clearing site data, running low on storage or closing a private window can remove your notes. Choose <strong>Export</strong> → <strong>Download library ZIP</strong> for backups. Borg never uploads your library.</p>
   <h2>What stays on disk</h2>
   <p>Borg files are not encrypted by the app. Backups, shared devices and synced folders follow your own system settings. Removing a note can leave earlier revisions or image files in the library. A library ZIP includes archived documents. Review it before sharing.</p>
   <h2>Other software</h2>
@@ -129,7 +134,7 @@ function downloads(){
   return page('Download Borg',`<p class="lead">Choose how to work. The same library opens in all three editions.</p>
     <h2>${icon(FolderOpen,24)} In your browser</h2><p>Use a local browser library in Firefox or edit a folder directly in desktop Chrome or Edge. Try the demo without granting file access.</p>
     <div class="actions">${open}<a class="btn" href="/demo/">Try the demo</a></div>
-    <h2>${icon(Monitor,24)} Borg Desktop</h2><p>A dedicated window with optional Emacs navigation. Runs locally on Windows, macOS and Linux.</p>
+    <h2 id="desktop">${icon(Monitor,24)} Borg Desktop</h2><p>A dedicated window with optional Emacs navigation. Runs locally on Windows, macOS and Linux.</p>
     <h2>${icon(WifiOff,24)} Local browser app</h2><p>Install Borg on your computer and use your preferred browser without an internet connection. Both installed editions support running trusted code with local tools.</p>
     <p>Find both installers under <strong>Assets</strong> in the <a href="${releasesURL}" target="_blank" rel="noopener noreferrer">latest GitHub release ${icon(ArrowUpRight,15)}</a>.</p>
     <h2>${icon(HardDrive,24)} Host it yourself</h2><p>Extract the browser edition on a static HTTPS host. The ZIP includes setup instructions and licences. It contains the editor only.</p>

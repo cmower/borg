@@ -80,7 +80,7 @@ function BrowserLibrary({App}) {
       <ShieldCheck size={19} aria-hidden="true"/>
       <div>
         <p>Borg doesn’t upload your files or collect usage data.</p>
-        <p>Use <strong>Download library ZIP</strong> for backups. Clearing site data or ending a private session can erase this library.{page === 'open' && <> <a href="/privacy/">Privacy details</a></>}</p>
+        <p>Use <strong>Export</strong> → <strong>Download library ZIP</strong> for backups. Clearing site data or ending a private session can erase this library.{page === 'open' && <> <a href="/privacy/">Privacy details</a></>}</p>
       </div>
     </div>
   </Welcome>;

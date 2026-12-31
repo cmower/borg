@@ -28,8 +28,8 @@ may ask for permission again. Wait for **Saved locally** before closing.
 Wait for **Saved in browser** before closing. Imported files remain unchanged.
 Reopen the same site to continue. Separate hostnames (including www), ports or
 browser profiles have separate libraries. Clearing site data, closing a private
-window or storage pressure may erase the library. Use **Download library ZIP**
-regularly and **Import files** to restore it. The ZIP excludes Trash and history.
+window or storage pressure may erase the library. Use **Export → Download library ZIP**
+regularly and **Import → Choose files** to restore it. The ZIP excludes Trash and earlier revisions.
 
 On a save error, keep the tab open and download edits before reconnecting.
 

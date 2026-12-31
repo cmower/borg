@@ -1,0 +1,70 @@
+.library-actions {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin:7px 6px;
+}
+.library-actions button {
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:6px;
+  padding:7px 3px;
+  font-size:12px;
+  background:color-mix(in srgb,var(--page) 62%,var(--sidebar));
+  border:1px solid var(--line);
+  color:var(--navy);
+  border-radius:7px;
+}
+.library-actions button:enabled:hover,
+.transfer-choice:enabled:hover {
+  color:var(--blue);
+  border-color:var(--blue);
+  background:var(--soft);
+}
+.library-transfer {
+  --detail:color-mix(in srgb,var(--ink) 38%,var(--muted));
+  width:min(448px,calc(100% - 28px));
+  max-height:90dvh;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:15px;
+  box-shadow:0 25px 90px #203c5b33;
+  background:var(--page);
+  color:var(--ink);
+  font-size:13px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.library-transfer::backdrop { background:#1b355338;backdrop-filter:blur(3px) }
+.transfer-content { position:relative;padding:clamp(18px,5vw,28px) }
+.transfer-content h2 {
+  margin:0 30px 20px 0;
+  color:var(--navy);
+  font:27px/1.2 Georgia,serif;
+  letter-spacing:-.5px;
+}
+.transfer-close { position:absolute;right:12px;top:12px;padding:7px;color:var(--detail) }
+.transfer-choice {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  width:100%;
+  margin-top:10px;
+  padding:14px;
+  text-align:left;
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+.transfer-choice svg { color:var(--blue) }
+.transfer-choice svg:last-child { margin-left:auto }
+.transfer-choice strong { display:block;font-size:14px;font-weight:600 }
+.transfer-choice small { display:block;font-size:12px;color:var(--detail);margin-top:2px }
+.transfer-content p { margin:16px 0 0;font-size:12px;color:var(--detail) }
+.transfer-selection { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px }
+.transfer-selection button.primary { display:flex;align-items:center;gap:7px;padding:9px 15px }
+.transfer-results { max-height:28dvh;overflow:auto }
+.transfer-results>div { margin-top:12px;padding:8px 12px;background:var(--soft);border-radius:6px }
+.transfer-results p { margin-top:4px }
+.transfer-results svg { vertical-align:middle;color:#39866c }
+.transfer-content [role=alert],.transfer-results .failed svg { color:#be4c36 }

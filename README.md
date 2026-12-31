@@ -14,7 +14,7 @@ You don't need an account or an installation. Borg never uploads your files.
 - **Firefox** — Select **Open browser library** or **Import files**. Borg
   saves changes in local browser storage. Imported originals stay unchanged.
   Return to the same site in the same browser profile to reopen your library.
-  Use **Download library ZIP** for backups, especially before clearing site data.
+  Use **Export → Download library ZIP** for backups, especially before clearing site data.
 
 You can also [try the demo](https://borgmode.app/demo/) without giving Borg
 access to a folder.
@@ -120,8 +120,8 @@ installers support reinstalling the same version and reject downgrades.
 ## Browser edition (optional hosting)
 
 The release also includes **Borg-browser.zip** for hosting Borg as a static
-HTTPS website. It is an alternative to installing Borg, not an additional
-installer. No public Borg website is currently provided.
+HTTPS website. You can also use the hosted version at
+[borgmode.app](https://borgmode.app/).
 
 Open a hosted copy in desktop Chrome or Edge, choose your local Borg folder,
 and allow file access. The website edits the same files as the installed app
