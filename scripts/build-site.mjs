@@ -26,7 +26,10 @@ export async function buildSite({write=true}={}) {
   }
   files['borg.svg'] = await read('public/borg.svg');
   files['borg.ico'] = await read('public/borg.ico');
-  const html = Buffer.from(files['index.html']).toString();
+  // With publicDir disabled Vite leaves the favicon URL rooted at the host.
+  // The self-hosted ZIP can be extracted under a subdirectory such as /borg/.
+  const html = Buffer.from(files['index.html']).toString().replace('href="/borg.svg"', 'href="./borg.svg"');
+  files['index.html'] = bytes(html);
   const site = {...pages(), 'borg.svg':files['borg.svg']};
   // Share the editor's storage checks without loading the editor on the homepage.
   const [landing] = await build({

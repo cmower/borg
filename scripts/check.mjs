@@ -21,6 +21,8 @@ for (const name of ['index.html','docs/index.html','privacy/index.html','downloa
 }
 assert.match(site['index.html'],/src="\/site\.js\?v=[a-f0-9]{12}"/);
 const web=unzipSync(site['Borg-browser.zip']);
+assert.match(Buffer.from(web['index.html']).toString(),/href="\.\/borg\.svg"/);
+assert.ok(web['borg.svg']?.length);
 const notices=Buffer.from(site['notices.txt']);
 assert.deepEqual(Buffer.from(web['notices.txt']),notices);
 const text=notices.toString();
