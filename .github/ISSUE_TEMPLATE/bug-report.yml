@@ -36,7 +36,7 @@ body:
     attributes:
       label: Browser and Borg version, if known
       description: Find the Borg version in “A little help”. Skip the browser for Borg Desktop.
-      placeholder: Chrome 140, Borg 2.3.0
+      placeholder: Chrome 140, Borg 3.0.0
   - type: textarea
     id: problem
     attributes:

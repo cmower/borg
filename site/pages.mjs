@@ -107,6 +107,7 @@ function guide() {
   <li>Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
   <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
   <h2>Link a folder or file</h2>
+  <p><strong>Upgrading from Borg 2?</strong> Your existing documents open without conversion. Update all devices that share a library before pinning or reordering Org or linked files. Older versions cannot read those workspace entries or show text above the first section.</p>
   <p>Under <strong>Linked</strong> in the sidebar, choose <strong>Connect folder</strong> to include its subfolders or <strong>Link file</strong> for one document. Both edit the original files. Pick a location in desktop Chrome or Edge, or enter the full path in either installed edition. The demo and Firefox browser library cannot link local files or folders.</p>
   <p>A single file link gives the website access only to that file. To insert images or access nearby files, Emacs locks and auto-saves, connect the containing folder. Choose separate locations so connections don’t overlap.</p>
   <p>Use <strong>Folder settings</strong> to change the sidebar name, choose a default format for new documents or include tasks in Agenda and Review. Choose <strong>Reconnect</strong> to renew access. <strong>Disconnect</strong> leaves the files where they are.</p>

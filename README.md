@@ -20,6 +20,11 @@ access to a folder.
 
 ## Work with Org and Borg files
 
+**Upgrading from Borg 2** — Existing Borg documents open without conversion.
+Update all devices that share a library before pinning or reordering Org or
+linked files. Borg 2 cannot read those workspace entries or display text
+above the first section.
+
 Open a folder to edit its files directly. **Import** makes local copies and
 converts imported Org files to Borg documents. Choose the format for a new
 document in **File format**.

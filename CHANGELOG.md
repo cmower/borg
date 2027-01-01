@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.3.0
+## 3.0.0
+
+**Upgrading from Borg 2** — Your existing `.borg` documents open without conversion. Update every device that uses the same library before pinning or reordering Org or linked files. Borg 2 cannot read the new entries in the workspace order and pins. It also won’t show text written above the first section.
 
 - Edit existing `.org` files in place alongside `.borg` documents. Switch to **Source** for advanced Org syntax, edit tables visually and choose **Save as** to make a copy in another format. **Import** still leaves the original file untouched.
 - Connect additional folders, subfolders or individual files in the installed editions and in desktop Chrome and Edge. Choose which folders contribute to Agenda and Review. Moving a document between folders moves the file on disk.
@@ -118,9 +120,9 @@
 - Simplify the download table and explain the processor-specific installer choices.
 
 
-Versions use **major.minor.patch**. New compatible features increment the minor
-version; fixes increment the patch version. Breaking changes will be called out
-explicitly in release notes. Development releases currently use major version 0.
+Versions use **major.minor.patch**. Breaking changes increment the major version
+and are explained in the release notes. Compatible features increment the minor
+version and fixes increment the patch version.
 
 ## 0.5.0
 
