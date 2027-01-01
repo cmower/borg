@@ -37,5 +37,11 @@ target operating systems. The publishing job checks the uploaded files and
 their checksum pairs, tags the tested commit and keeps installer downloads
 for the three newest releases.
 
-If a job fails, choose **Re-run failed jobs** on that same run. This reuses
-the successful jobs and their draft. Starting another run creates a new draft.
+If a build fails before publication, choose **Re-run failed jobs** on that
+same run to reuse the successful jobs and their draft.
+
+If the release is already public and cleanup failed, run **Build installers**
+on `main` with **Only finish installer cleanup** checked. This verifies the
+latest release matches the current version and its checksums, then removes
+remaining installer downloads older than the newest three releases. It skips
+all builds and leaves tags and release notes in place.

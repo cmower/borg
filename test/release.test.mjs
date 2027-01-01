@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {compareVersions,releaseNotes,verifyAssets,verifyUploadedAssets,releaseAssets,stagingTag,verifyStaging,targetAssets,oldInstallerAssets} from '../scripts/release.mjs';
+import {compareVersions,releaseNotes,verifyAssets,verifyUploadedAssets,releaseAssets,stagingTag,verifyStaging,targetAssets,oldInstallerAssets,cleanupInstallers} from '../scripts/release.mjs';
 
 test('release notes include unreleased versions and the correct platform downloads',()=>{
   const log='# Changelog\n\n## 0.3.0\n\n- Quick capture.\n\n## 0.2.0\n\n- Repeating tasks.\n\n## 0.1.0\n\n- Initial release.\n';
@@ -48,4 +48,32 @@ test('installer retention keeps the newest three releases, draft assets and unre
   releases.push({tag_name:'v3.0.0',draft:true,assets:[{id:100,name:'Borg-browser.zip'}]});
   const old=oldInstallerAssets(releases);assert.deepEqual(new Set(old.map(a=>a.tag)),new Set(['v1.0.0','v2.1.0']));
   assert.equal(old.length,4);assert.ok(!old.some(a=>a.name==='release-guide.pdf'||a.id===100));
+});
+
+test('installer cleanup handles an empty response after deletion and resumes without duplicate requests',()=>{
+  const releases=['v3.0.0','v2.2.1','v2.2.0','v2.1.2','v2.1.1'].map((tag_name,i)=>({
+    tag_name,assets:[{id:i+1,name:'Borg-browser.zip'},{id:i+11,name:'notes.pdf'}]
+  }));
+  const deleted=[];
+  function api(route,...args){
+    if(route==='releases?per_page=100')return JSON.stringify([releases.slice(0,3),releases.slice(3)]);
+    assert.deepEqual(args,['--method','DELETE','--silent']);
+    deleted.push(route);
+    const release=releases.find(r=>route==='releases/assets/'+r.assets[0].id);
+    release.assets.shift();
+    if(deleted.length===1)throw new Error('unexpected end of JSON input');
+  }
+  cleanupInstallers(api);
+  cleanupInstallers(api);
+  assert.deepEqual(deleted,['releases/assets/4','releases/assets/5']);
+});
+
+test('installer cleanup stops on a real failure while the asset still exists',()=>{
+  const releases=['v3.0.0','v2.2.1','v2.2.0','v2.1.2'].map((tag_name,i)=>({
+    tag_name,assets:[{id:i+1,name:'Borg-browser.zip'}]
+  }));
+  assert.throws(()=>cleanupInstallers(route=>{
+    if(route==='releases?per_page=100')return JSON.stringify([releases]);
+    throw new Error('permission denied');
+  }),/permission denied/);
 });

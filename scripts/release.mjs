@@ -110,6 +110,21 @@ export function oldInstallerAssets(releases,keep=3){
   return published.slice(keep).flatMap(release=>(release.assets||[]).filter(asset=>known.has(asset.name)).map(asset=>({id:asset.id,name:asset.name,tag:release.tag_name})));
 }
 
+export function cleanupInstallers(api){
+  const list=()=>JSON.parse(api('releases?per_page=100','--paginate','--slurp')).flat();
+  for(const asset of oldInstallerAssets(list())){
+    if(!Number.isSafeInteger(asset.id)||asset.id<=0)throw new Error('Invalid release asset ID');
+    try{
+      // A successful DELETE has no response body.
+      api('releases/assets/'+asset.id,'--method','DELETE','--silent');
+    }catch(error){
+      // The server may already have removed the asset before the CLI failed.
+      if(list().some(r=>r.assets?.some(a=>a.id===asset.id)))throw error;
+    }
+    console.log('Removed older installer '+asset.tag+'/'+asset.name);
+  }
+}
+
 async function releaseCommand(mode){
   const env=process.env;
   if(env.CI!=='true'||!env.GITHUB_REPOSITORY||!env.GH_TOKEN)throw new Error('Use the installer workflow.');
@@ -121,6 +136,14 @@ async function releaseCommand(mode){
   const list=()=>JSON.parse(gh('release','list','--limit','100','--json','tagName,isDraft'));
   const draft=()=>{const value=JSON.parse(gh('release','view',stage,'--json','tagName,isDraft,targetCommitish,databaseId'));verifyStaging(value,sha,env.GITHUB_RUN_ID);return value;};
   if(env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_EVENT_NAME!=='workflow_dispatch')throw new Error('Run Build installers manually on main.');
+  if(mode==='cleanup'){
+    const latest=JSON.parse(api('releases/latest'));
+    if(latest.tag_name!==tag||latest.draft||latest.prerelease)throw new Error('The current version must already be published as latest.');
+    verifyUploadedAssets(latest.assets);
+    cleanupInstallers(api);
+    await fs.appendFile(env.GITHUB_OUTPUT,'publish=false\n');
+    return;
+  }
   if(mode==='prepare'){
     const releases=list(),publish=!releases.some(r=>r.tagName===tag);
     if(publish){
@@ -153,7 +176,6 @@ async function releaseCommand(mode){
   api('releases/'+staged.databaseId,'--method','PATCH','--input','release-update.json');
   console.log(gh('release','view',tag,'--json','url','--jq','.url'));
   // Keep the latest three downloadable versions. Older release notes and Git tags stay.
-  const pages=JSON.parse(api('releases?per_page=100','--paginate','--slurp'));
-  for(const asset of oldInstallerAssets(pages.flat())){api('releases/assets/'+asset.id,'--method','DELETE');console.log('Removed older installer '+asset.tag+'/'+asset.name);}
+  cleanupInstallers(api);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await releaseCommand(process.argv[2]||'publish');
