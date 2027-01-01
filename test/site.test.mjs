@@ -87,10 +87,11 @@ test('landing pages use local assets and keep the demo separate from the folder 
 test('the homepage links directly to Org file instructions and desktop downloads',()=>{
   const site=pages();
   const intro=site['index.html'].match(/<section class="intro">([\s\S]*?)<\/section>/)[1];
-  assert.match(intro,/href="\/docs\/#org-files".*Import and export \.org files/);
+  assert.match(intro,/href="\/docs\/#org-files".*Edit \.org files directly/);
   assert.match(intro,/href="\/download\/#desktop".*Borg Desktop for Windows, macOS and Linux/);
   const guide=site['docs/index.html'];
-  assert.match(guide,/<h2 id="org-files">/);
+  assert.match(guide,/<h2 id="org-files">Edit Org files with Emacs/);
+  assert.match(guide,/switch between <strong>Inline<\/strong> and <strong>Display<\/strong>/);
   assert.match(guide,/Choose <strong>Import<\/strong> in the sidebar/);
   assert.match(guide,/<strong>Export<\/strong> → <strong>Export library as \.org \(ZIP\)<\/strong>/);
   for (const page of [guide,site['privacy/index.html']]) {

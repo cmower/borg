@@ -84,6 +84,45 @@ test('library ZIP round-trip preserves images, rich bodies, references, pins and
   assert.equal(linkedTarget(importedLink).id,imported.id);assert.equal(linkedTarget(importedLink).targetId,referenceTargets(doc).find(t=>t.kind==='Equation').targetId);
   assert.equal((await target.workspace()).pinned[0],imported.id);assert.deepEqual(await fs.readFile(path.join(target.root,'assets',src.split('/').at(-1))),png);
 });
+test('Borg ZIP restores images and remaps links in documents without headings', async t => {
+  const source = await fixture(t), target = await fixture(t);
+  const {src} = await source.image(png, 'image/png');
+  const intro = newDocument('Index');
+  intro.sections = [];
+  const text = para('Welcome');
+  text.content[0].marks = [{type:'link', attrs:{href:documentHref('welcome.borg')}}];
+  intro.body = {type:'doc', content:[{type:'image', attrs:{src}}, text]};
+  await source.save('index.borg', intro, null);
+  const zip = await exportArchive(source);
+  const {results} = await importArchive(target, zip);
+  const welcome = results.find(row => row.name === 'welcome.borg');
+  assert.notEqual(welcome.id, 'welcome.borg');
+  const restored = (await target.read('index.borg')).document;
+  assert.deepEqual(restored.sections, []);
+  assert.equal(restored.body.content[1].content[0].marks[0].attrs.href, documentHref(welcome.id));
+  assert.deepEqual(await fs.readFile(path.join(target.root, 'assets', path.basename(src))), png);
+  const missing = unpackArchive(zip);
+  delete missing['assets/' + path.basename(src)];
+  const broken = await importArchive(await fixture(t), zipSync(missing));
+  assert.match(broken.results.find(row => row.name === 'index.borg').warnings.join(' '), /Missing image/);
+});
+test('Org ZIP round-trips an image before the first heading without adding a section', async t => {
+  const source = await fixture(t), target = await fixture(t);
+  const {src} = await source.image(png, 'image/png');
+  const doc = newDocument('Report');
+  doc.body = {type:'doc', content:[{type:'image', attrs:{src, caption:'Cover'}}]};
+  await source.save('report.borg', doc, null);
+  const {results} = await importArchive(target, await exportArchive(source, {org:true}));
+  const report = results.find(row => row.name === 'report.org');
+  assert.deepEqual(report.warnings, []);
+  const {document} = await target.read(report.id);
+  assert.deepEqual(document.sections.map(item => item.title), doc.sections.map(item => item.title));
+  const [image] = document.body.content;
+  assert.equal(image.type, 'image');
+  assert.equal(image.attrs.src, src);
+  assert.equal(image.attrs.caption, 'Cover');
+  assert.deepEqual(await fs.readFile(path.join(target.root, 'assets', path.basename(src))), png);
+});
 test('ZIP Org import resolves relative images and converts tables; missing Borg assets are reported',async t=>{
   const store=await fixture(t),zip=zipSync({'notes/work.org':strToU8('#+TITLE: Old work\n* Notes\n[[file:../images/plot.png]]\n| Name | Result |\n|------+--------|\n| A | 42 |'),'images/plot.png':png,'broken.borg':strToU8(JSON.stringify(richDocument()))});
   const {results}=await importArchive(store,zip);assert.equal(results[0].ok,true);assert.equal(results[1].ok,false);assert.match(results[1].warnings.join(' '),/Missing image/);

@@ -3,10 +3,51 @@ import assert from 'node:assert/strict';
 import {newDocument, section, validateDocument} from '../lib/model.mjs';
 import {documentHref} from '../lib/links.mjs';
 import {importOrg} from '../lib/org.mjs';
+import {resolveOrgLinks} from '../lib/org-links.mjs';
 import {exportOrg, orgFilename} from '../lib/org-export.mjs';
 
 const paragraph = (...content) => ({type:'paragraph',content});
 const link = (text,href) => ({type:'text',text,marks:[{type:'link',attrs:{href}}]});
+
+test('Org introductions round-trip above real sections and in documents with no heading', () => {
+  const intro = 'I can write *here*.\n\n- [ ] Check draft\n- [X] Review plan';
+  for (const outline of ['', '\n\n* First section\nNotes\n** Second section']) {
+    const doc = validateDocument(importOrg('#+TITLE: mytitle\n\n' + intro + outline).document);
+    const result = exportOrg(doc);
+    assert.ok(result.includes('\n\n' + intro + (outline ? '\n\n* First section\n' : '\n')));
+    assert.doesNotMatch(result, /^\* Notes$/m);
+    const copy = importOrg(result).document;
+    assert.deepEqual(copy.body, doc.body);
+    assert.equal(copy.sections.length, outline ? 1 : 0);
+    if (outline) assert.equal(copy.sections[0].children[0].title, 'Second section');
+  }
+});
+
+test('Org links resolve in introductions and back to a named block above the first heading', () => {
+  const doc = newDocument('Report'), id = 'report.borg';
+  const first = doc.sections[0];
+  doc.body = {type:'doc',content:[
+    paragraph(link('Notes', documentHref(id,first.id))),
+    {type:'equation',attrs:{referenceId:'area',latex:'A=xy',caption:'Area'}}
+  ]};
+  first.body.content = [paragraph(link('Area',documentHref(id,'','area')))];
+  const {document,anchors,warnings} = importOrg(exportOrg(validateDocument(doc),{id}));
+  const name = 'report.org';
+  resolveOrgLinks([{name,doc:document,anchors,result:{warnings}}],new Map([[name,id]]));
+  assert.deepEqual(warnings,[]);
+  assert.deepEqual(document.body.content[0],paragraph(link('Notes',documentHref(id,document.sections[0].id))));
+  assert.deepEqual(document.sections[0].body,first.body);
+});
+
+test('Org exports escape pasted syntax and omit an empty document body', () => {
+  const doc = newDocument('Title'), original = exportOrg(doc);
+  doc.body = {type:'doc',content:[paragraph()]};
+  assert.equal(exportOrg(doc), original);
+  doc.body.content = [paragraph({type:'text',text:'* Extra\n#+INCLUDE: file\nLocal Variables: bad'})];
+  const result = exportOrg(validateDocument(doc));
+  assert.doesNotMatch(result,/^\* Extra|^#\+INCLUDE:|Local Variables:/m);
+  assert.equal(importOrg(result).document.sections.length,1);
+});
 
 test('Org download preserves a folded outline, tags, priorities and dates without editing the original', () => {
   const source = [

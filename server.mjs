@@ -1,10 +1,13 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { Store } from './lib/store.mjs';
+import { localConnections } from './lib/local-connections.mjs';
+import { libraryAPI } from './lib/library-api.mjs';
 import { captureTask } from './lib/quick-task.mjs';
 import { moveSection, undoSectionMove } from './lib/move-section.mjs';
 import { newDocument } from './lib/model.mjs';
@@ -14,8 +17,13 @@ import { searchStore } from './lib/search.mjs';
 import packageInfo from './package.json' with {type:'json'};
 
 const base = path.dirname(fileURLToPath(import.meta.url));
-export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg'), instance, onShutdown } = {}) {
-  const store = new Store(root); await store.init(); const token = randomBytes(32).toString('hex');
+// In packaged editions the launcher and its helpers live beside server.mjs.
+const {preferencesDirectory}=await import(existsSync(path.join(base,'installation-paths.mjs'))?'./installation-paths.mjs':'./packaging/installation-paths.mjs');
+const desktop=process.env.BORG_DESKTOP==='1'||existsSync(path.join(base,'desktop-main.mjs'));
+export async function createServer({ root = process.env.BORG_HOME || path.join(os.homedir(), 'borg'), settingsDir=preferencesDirectory(desktop), instance, onShutdown } = {}) {
+  const store = new Store(root);
+  const rootsAPI=await localConnections(store,settingsDir);
+  const token = randomBytes(32).toString('hex');
   const runner = new CodeRunner({store});
   const server = http.createServer(async (req, res) => {
     const send = (status, value) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); };
@@ -35,7 +43,11 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
       if (req.method !== 'GET' && req.headers['x-borg-token'] !== token) return send(403, { error: 'Reload Borg to reconnect securely.' });
       if (route === '/api/health' && req.method === 'GET') return send(200, { app: 'borg', pid: process.pid, ...(instance ? {instance} : {}) });
       if (route === '/api/app/quit' && req.method === 'POST' && onShutdown) { send(200, {stopping:true}); onShutdown(); return; }
-      if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, token, version: packageInfo.version });
+      if (route === '/api/config' && req.method === 'GET') return send(200, { root: store.root, libraryId:store.libraryId, token, version: packageInfo.version });
+      if (route === '/api/roots' && ['GET','POST'].includes(req.method)) {
+        const body=req.method==='POST'?JSON.parse((await readBody()).toString()):undefined;
+        return send(200,await rootsAPI(req.method,body));
+      }
       if (route === '/api/documents' && req.method === 'GET') return send(200, await store.serial(()=>store.list()));
       if (route === '/api/search' && req.method === 'GET') return send(200, await store.serial(()=>searchStore(store, (url.searchParams.get('q') || '').slice(0, 200))));
       if ((route === '/api/library.zip' || route === '/api/library.org.zip') && req.method === 'GET') {
@@ -74,20 +86,26 @@ export async function createServer({ root = process.env.BORG_HOME || path.join(o
         return send(200, await store.restore(decodeURIComponent(route.slice('/api/trash/'.length))));
       }
       if (route.startsWith('/api/trash/') && req.method === 'DELETE') {const body=JSON.parse((await readBody()).toString());return send(200,await store.purge(decodeURIComponent(route.slice('/api/trash/'.length)),body.confirm));}
+      if ((route.startsWith('/api/history/')&&['GET','POST'].includes(req.method))||
+          (['/api/create','/api/move-document'].includes(route)&&req.method==='POST')||
+          (route.startsWith('/api/document/')&&req.method==='PUT')) {
+        const body=req.method==='GET'?{}:JSON.parse((await readBody()).toString());
+        const result=await libraryAPI(store,route,req.method,body);
+        if(result!==undefined)return send(route==='/api/create'?201:200,result);
+      }
       if (route.startsWith('/api/document/')) {
         const id = decodeURIComponent(route.slice('/api/document/'.length));
         if (req.method === 'GET') return send(200, await store.serial(()=>store.read(id)));
         if (req.method === 'DELETE') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.trash(id, body.revision)); }
-        if (req.method === 'PUT') { const body = JSON.parse((await readBody()).toString()); return send(200, await store.save(id, body.document, body.revision)); }
       }
-      if (route === '/api/images' && req.method === 'POST') return send(201, await store.image(await readBody(), req.headers['content-type']));
+      if (route === '/api/images' && req.method === 'POST') return send(201, await store.documentImage(await readBody(), req.headers['content-type'],url.searchParams.get('document')));
       if (route.startsWith('/api/')) return send(404, { error: 'Not found.' });
       if (req.method !== 'GET') return send(405, { error: 'Method not allowed.' });
       let target;
       if (route.startsWith('/assets-local/')) {
         const name = route.slice(14);
         if (!/^[a-f0-9]{64}\.(png|jpg|gif|webp)$/.test(name)) return send(404, { error: 'Image not found.' });
-        target = await store.safe('assets/' + name);
+        target = await store.assetPath(name);
       } else {
         const dist = path.join(base,'dist'); target = path.resolve(dist, '.' + decodeURIComponent(route === '/' ? '/index.html' : route));
         if (!target.startsWith(dist + path.sep)) return send(403, { error: 'Invalid path.' });

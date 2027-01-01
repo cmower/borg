@@ -17,11 +17,14 @@ import { TextStyle, Color } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
 import { ColourPicker } from './colour-picker';
 import { ReferenceContext, ReferenceAnchors, Equation, InlineEquation, tableExtensions, TableDialog } from './rich-blocks';
+import { EquationPicker } from './equation-picker';
+import { DisplayMathInput } from './display-math.mjs';
 import { LinkDialog } from './link-dialog';
 import { linkedTarget } from '../lib/links.mjs';
 import { BorgCodeBlock } from './code-block';
 import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Quote, Code, Link, ImagePlus, Undo2, Redo2, Minus, AlignLeft, AlignCenter, AlignRight, AlignJustify, Palette, Highlighter, Table2, Sigma, ListChecks, CalendarPlus } from 'lucide-react';
 
+export const OrgDocumentContext=createContext(false);
 const FigureOffsetContext = createContext(0);
 function ImageView({ node, updateAttributes, selected, editor, getPos }) {
   const references = useContext(ReferenceContext);
@@ -59,8 +62,9 @@ const ResizableImage = Image.extend({
   addNodeView() { return ReactNodeViewRenderer(ImageView); },
 });
 
-export function RichEditor({ section, onChange, onActive, upload, onError, figureOffset=0, onNavigate }) {
+export function RichEditor({ body, label, onChange, onActive, upload, onError, figureOffset=0, onNavigate }) {
   const settings=useContext(SettingsContext);
+  const nativeOrg=useContext(OrgDocumentContext);
   const latest = useRef({ onChange, onActive, upload, onError, onNavigate }); latest.current = { onChange, onActive, upload, onError, onNavigate };
   const [timestampPicker,setTimestampPicker]=useState(null);
   async function insertFiles(editor, files) {
@@ -76,19 +80,40 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     return true;
   }
   const editor = useEditor({
-    extensions: [EmacsKeys, StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right','justify'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker}),DateHeading.configure({onEdit:setTimestampPicker})],
-    content: section.body,
+    extensions: [EmacsKeys, StarterKit.configure({ codeBlock:false, bulletList:false, link:false }), BorgLink.configure({base:appBase,openOnClick:true,HTMLAttributes:{rel:'noopener noreferrer',target:'_blank',tabindex:'0'}}), TextStyle, Color, Highlight.configure({multicolor:true}), ReferenceAnchors, Equation, InlineEquation, DisplayMathInput, ...tableExtensions, BorgCodeBlock, TextAlign.configure({types:['heading','paragraph'],alignments:['left','center','right','justify'],defaultAlignment:'left'}), ResizableImage, ListDeleteBoundary, BorgBulletList, TaskList, TaskItem, Timestamp.configure({onEdit:setTimestampPicker}),DateHeading.configure({onEdit:setTimestampPicker})],
+    content: body,
+    nativeOrg,
     editorProps: {
-      attributes: { 'aria-label': `${section.title || 'Section'} content`, class: 'writing-area', spellcheck: 'true' },
+      attributes: { 'aria-label': label, class: 'writing-area', spellcheck: 'true' },
       handleDOMEvents: {
         copy:(view,event)=>copyRichSelection(view,event,{resolveURL:assetURL,onError:message=>latest.current.onError(message)}),
         cut:(view,event)=>copyRichSelection(view,event,{resolveURL:assetURL,onError:message=>latest.current.onError(message)}),
+      },
+      handleKeyDown(view,event) {
+        if(!nativeOrg||event.key!=='Enter'||event.isComposing||!editor.isActive('table'))return false;
+        // Org has one line per table row. Avoid creating paragraphs inside cells.
+        if(event.shiftKey)editor.commands.goToPreviousCell();
+        else if(!editor.commands.goToNextCell()&&editor.can().addRowAfter()){
+          const cell=view.state.selection.$from;
+          for(let depth=cell.depth;depth>0;depth--){
+            const parent=cell.node(depth);
+            if(parent.type.name!=='table')continue;
+            if(parent.childCount<500)editor.chain().addRowAfter().goToNextCell().run();
+            break;
+          }
+        }
+        return true;
       },
       handleClick(view, pos, event) {
         const anchor=event.target.closest?.('a');const link=linkedTarget(anchor?.getAttribute('data-borg-href')||anchor?.getAttribute('href'));
         if(link){event.preventDefault();latest.current.onNavigate?.(link.id,link.sectionId,link.targetId);return true;}return false;
       },
       handlePaste(view, event) {
+        if(nativeOrg&&editor.isActive('table')){
+          const value=event.clipboardData?.getData('text/plain');
+          if(value)view.dispatch(view.state.tr.insertText(value.replace(/[\t\r\n]+/g,' ')));
+          return true;
+        }
         const files = pastedImageFiles(event.clipboardData);
         if (files.length) { event.preventDefault(); insertFiles(editor, files); return true; }
         // Some desktop clipboard providers expose a bitmap without a browser File.
@@ -110,34 +135,37 @@ export function RichEditor({ section, onChange, onActive, upload, onError, figur
     },
     onUpdate: ({ editor }) => latest.current.onChange(editor.getJSON()),
     onFocus: ({ editor }) => latest.current.onActive(editor),
-  }, [section.id]);
+  }, []);
   useEffect(()=>{if(editor)editor.storage.emacsKeys.enabled=desktopMode&&!!settings.emacs;},[editor,settings.emacs]);
   useEffect(() => () => { latest.current.onActive(old => old === editor ? null : old); }, [editor]);
   return <FigureOffsetContext.Provider value={figureOffset}><EditorContent editor={editor}/>{timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}</FigureOffsetContext.Provider>;
 }
 
-export function Toolbar({ editor, upload, onError, documents=[], workspace={}, loadDocument }) {
+export function Toolbar({ org=false, editor, upload, onError, documents=[], workspace={}, loadDocument }) {
   const [, redraw] = useState(0); const picker = useRef(); const [linkEditor,setLinkEditor]=useState(null);
+  const [equationPicker,setEquationPicker]=useState(null);
   const [colourPicker,setColourPicker]=useState(null),[tableEditor,setTableEditor]=useState(null),[timestampPicker,setTimestampPicker]=useState(null);
   useEffect(() => { if (!editor) return; const fn = () => redraw(n => n+1); editor.on('transaction',fn); return () => { editor.off('transaction',fn); }; }, [editor]);
   const ready = editor && !editor.isDestroyed;
-  const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
+  const action = (label, Icon, command, active) => <button key={label} title={label} aria-label={label} disabled={!ready||(org&&editor.isActive('table')&&['bulletList','orderedList','taskList'].includes(active))} aria-pressed={ready && active ? editor.isActive(active) : undefined} onMouseDown={e=>e.preventDefault()} onClick={() => command(editor.chain().focus()).run()}><Icon size={18}/></button>;
   const align = value => { const chain=editor.chain().focus(); if(editor.isActive('image'))chain.updateAttributes('image',{align:value}).run();else chain.setTextAlign(value).run(); };
   const alignment = ready ? editor.isActive('image') ? editor.getAttributes('image').align||'left' : editor.isActive({textAlign:'center'})?'center':editor.isActive({textAlign:'right'})?'right':editor.isActive({textAlign:'justify'})?'justify':'left' : null;
   return <><div className="toolbar" role="toolbar" aria-label="Text formatting">
-    <select aria-label="Text style" disabled={!ready} value={ready && editor.isActive('heading') ? 'h'+editor.getAttributes('heading').level : 'p'} onChange={e => e.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({level:Number(e.target.value.slice(1))}).run()}><option value="p">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option></select><span className="divider"/>
+    {!org&&<><select aria-label="Text style" disabled={!ready} value={ready && editor.isActive('heading') ? 'h'+editor.getAttributes('heading').level : 'p'} onChange={e => e.target.value === 'p' ? editor.chain().focus().setParagraph().run() : editor.chain().focus().toggleHeading({level:Number(e.target.value.slice(1))}).run()}><option value="p">Normal text</option><option value="h2">Heading</option><option value="h3">Subheading</option></select><span className="divider"/></>}
     {action('Bold (Ctrl+B)',Bold,c=>c.toggleBold(),'bold')}{action('Italic (Ctrl+I)',Italic,c=>c.toggleItalic(),'italic')}{action('Underline (Ctrl+U)',Underline,c=>c.toggleUnderline(),'underline')}{action('Strikethrough',Strikethrough,c=>c.toggleStrike(),'strike')}<span className="divider"/>
-    {[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
+    {!org&&<>{[['text','Text colour',Palette],['highlight','Highlight colour',Highlighter]].map(([kind,label,Icon])=><button key={kind} title={label} aria-label={label} aria-expanded={colourPicker?.kind===kind} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setColourPicker(colourPicker?.kind===kind?null:{kind,anchor:e.currentTarget,editor})}><Icon size={18}/></button>)}<span className="divider"/>
     {[['left','Align left',AlignLeft],['center','Centre',AlignCenter],['right','Align right',AlignRight],['justify','Justify',AlignJustify]].map(([value,label,Icon])=><button key={value} aria-label={label} title={label} disabled={!ready||(value==='justify'&&editor.isActive('image'))} aria-pressed={alignment===value} onMouseDown={e=>e.preventDefault()} onClick={()=>align(value)}><Icon size={18}/></button>)}<span className="divider"/>
-    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}<button aria-label="Insert timestamp (Ctrl+;)" title="Choose a timestamp; Ctrl+; inserts today" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setTimestampPicker({editor,anchor:e.currentTarget,pos:['timestamp','dateHeading'].includes(editor.state.selection.node?.type.name)?editor.state.selection.from:undefined})}><CalendarPlus size={18}/></button>{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}<span className="divider"/>
+    </>}
+    {action('Bullet list',List,c=>c.toggleBulletList(),'bulletList')}{action('Numbered list',ListOrdered,c=>c.toggleOrderedList(),'orderedList')}{action('Checklist',ListChecks,c=>c.toggleTaskList(),'taskList')}{!org&&<><button aria-label="Insert timestamp (Ctrl+;)" title="Choose a timestamp; Ctrl+; inserts today" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={e=>setTimestampPicker({editor,anchor:e.currentTarget,pos:['timestamp','dateHeading'].includes(editor.state.selection.node?.type.name)?editor.state.selection.from:undefined})}><CalendarPlus size={18}/></button>{action('Quote',Quote,c=>c.toggleBlockquote(),'blockquote')}{action('Code block',Code,c=>c.toggleCodeBlock(),'codeBlock')}</>}<span className="divider"/>
     <button aria-label="Add link" title="Add link (Ctrl+K)" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setLinkEditor(editor)}><Link size={18}/></button>
-    <button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>
+    {!org&&<button aria-label="Insert image" title="Insert image" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>picker.current.click()}><ImagePlus size={18}/></button>}
     <button aria-label={ready&&editor.isActive('table')?'Table options':'Insert table'} title={ready&&editor.isActive('table')?'Table options':'Insert table'} disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>setTableEditor(editor)}><Table2 size={18}/></button>
-    <button aria-label="Insert equation" title="Insert LaTeX equation" disabled={!ready} onMouseDown={e=>e.preventDefault()} onClick={()=>editor.chain().focus().insertContent({type:'equation',attrs:{latex:'',referenceId:crypto.randomUUID()}}).run()}><Sigma size={18}/></button>
-    {action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
+    <button aria-label="Insert equation" aria-haspopup="dialog" aria-expanded={!!equationPicker} title="Insert LaTeX equation" disabled={!ready||editor.isActive('codeBlock')} onMouseDown={e=>e.preventDefault()} onClick={e=>setEquationPicker(equationPicker?null:{editor,anchor:e.currentTarget})}><Sigma size={18}/></button>
+    {!org&&action('Horizontal line',Minus,c=>c.setHorizontalRule())}<span className="divider"/>{action('Undo text edit',Undo2,c=>c.undo())}{action('Redo text edit',Redo2,c=>c.redo())}
     <input ref={picker} type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp" multiple onChange={async e=>{ const target = editor; for (const file of e.target.files) { try { const src = await upload(file); if (!target.isDestroyed) target.chain().focus().setImage({src,alt:file.name,width:480}).run(); } catch(err) { onError(err.message); } } e.target.value=''; }}/>
-    <span className="toolbar-hint">Make room for your ideas.</span>
+    <span className="toolbar-hint">{org?'Edit advanced Org syntax in Source.':'Make room for your ideas.'}</span>
   </div>{linkEditor&&!linkEditor.isDestroyed&&<LinkDialog editor={linkEditor} documents={documents} workspace={workspace} loadDocument={loadDocument} close={()=>setLinkEditor(null)}/>}
+  {equationPicker&&!equationPicker.editor.isDestroyed&&<EquationPicker {...equationPicker} close={()=>setEquationPicker(null)}/>}
   {colourPicker&&!colourPicker.editor.isDestroyed&&<ColourPicker {...colourPicker} close={()=>setColourPicker(null)}/>}
   {timestampPicker&&!timestampPicker.editor.isDestroyed&&<TimestampPicker {...timestampPicker} close={()=>setTimestampPicker(null)}/>}
   {tableEditor&&!tableEditor.isDestroyed&&<TableDialog editor={tableEditor} close={()=>setTableEditor(null)}/>}

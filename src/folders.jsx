@@ -1,13 +1,32 @@
+import {LocationTree,pathLabel} from './library-locations';
+import {destinations,documentPlace,sameDirectory} from '../lib/destinations.mjs';
 import {preferences} from './client.mjs';
 import React, {useEffect,useState} from 'react';
 import {ChevronRight,ChevronDown,Folder,FolderOpen,FolderPlus,Pencil,Pin,Trash2,X} from 'lucide-react';
 import {folderChoices,libraryTree} from '../lib/folders.mjs';
 
-export function FolderLibrary({documents,workspace,storageKey,renderFile,createFolder,editFolder,showMenu,dropTarget,busy}) {
+export function FolderLibrary({locations,configure,create,documents,workspace,storageKey,renderFile,createFolder,reveal,showMenu,dropTarget,busy}) {
   const [collapsed,setCollapsed]=useState(new Set()),[pinsFolded,setPinsFolded]=useState(false);
   useEffect(()=>{try{setCollapsed(new Set(JSON.parse(preferences.getItem(storageKey)||'[]')));}catch{setCollapsed(new Set());}},[storageKey]);
+  useEffect(()=>{
+    if(!reveal)return;
+    const {rootId,directory='',folderId}=reveal;
+    setCollapsed(old=>{
+      const next=new Set(old);
+      if(rootId)next.delete('linked');
+      let key='path:'+rootId+'/';
+      next.delete(key);
+      if(directory)for(const part of directory.split('/')){
+        next.delete(key+part);key+=part+'/';
+      }
+      for(let id=folderId;id;id=reveal.folders?.find(f=>f.id===id)?.parentId)next.delete(id);
+      if(next.size===old.size)return old;
+      try{preferences.setItem(storageKey,JSON.stringify([...next]));}catch{}
+      return next;
+    });
+  },[reveal,storageKey]);
   function toggle(id){setCollapsed(old=>{const next=new Set(old);next.has(id)?next.delete(id):next.add(id);try{preferences.setItem(storageKey,JSON.stringify([...next]));}catch{}return next;});}
-  const pinned=documents.filter(d=>d.pinned),root=libraryTree(documents.filter(d=>!d.pinned),workspace);
+  const pinned=documents.filter(d=>d.pinned),root=libraryTree(documents.filter(d=>!d.pinned&&!d.rootId&&!d.relative?.includes('/')),workspace);
   function branch(folder){const open=!collapsed.has(folder.id);return <div className="library-folder" key={folder.id}>
     <div data-folder-id={folder.id} className={'folder-row '+(dropTarget?.folderId===folder.id?'folder-drop':'')} onContextMenu={e=>{e.preventDefault();if(!busy)showMenu(e,folder,true);}} onKeyDown={e=>{if(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10')){e.preventDefault();showMenu(e,folder);}}}>
       <button className="folder-toggle" aria-label={(open?'Collapse folder ':'Expand folder ')+folder.name} aria-expanded={open} title={folder.name} onClick={()=>toggle(folder.id)}>{open?<ChevronDown size={13}/>:<ChevronRight size={13}/>} {open?<FolderOpen size={16}/>:<Folder size={16}/>}<span>{folder.name}</span></button>
@@ -19,9 +38,10 @@ export function FolderLibrary({documents,workspace,storageKey,renderFile,createF
   return <>
     {pinned.length>0&&<div className="pinned-files"><button className="file-group-label pin-toggle" aria-expanded={!pinsFolded} onClick={()=>setPinsFolded(v=>!v)}>{pinsFolded?<ChevronRight size={12}/>:<ChevronDown size={12}/>}<Pin size={12}/>Pinned ({pinned.length})</button>{!pinsFolded&&<div className="pinned-list">{pinned.map(file=>renderFile(file,'pin-'))}</div>}</div>}
     <div className="file-list">
-    {(root.folders.length>0||pinned.length>0)&&<div data-folder-id="" className={'file-group-label root-folder-drop '+(dropTarget?.folderId===''?'folder-drop':'')}>All documents</div>}
+    <LocationTree createFolder={createFolder} dropTarget={dropTarget} items={documents} locations={locations} renderFile={renderFile} configure={configure} create={create} busy={busy} collapsed={collapsed} toggle={toggle}>
     {root.folders.map(branch)}{root.documents.filter(d=>!d.pinned).map(file=>renderFile(file))}
-    {!documents.length&&!root.folders.length&&<p className="small muted">No documents yet.</p>}
+    {!root.documents.length&&!root.folders.length&&!locations.directories.some(d=>!d.rootId)&&<span className="folder-empty">No documents yet</span>}
+    </LocationTree>
   </div></>;
 }
 
@@ -41,12 +61,43 @@ export function FolderDialog({folder,parentId='',folders,close,save,remove,initi
   </form></div>;
 }
 
-export function MoveDocumentDialog({file,workspace,close,save}) {
-  const [folder,setFolder]=useState(workspace.documentFolders?.[file.id]||''),[saving,setSaving]=useState(false),[error,setError]=useState('');
-  async function submit(e){e.preventDefault();setSaving(true);try{await save(file.id,folder);close();}catch(e){setError(e.message);}finally{setSaving(false);}}
-  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!saving)close();}}><form className="modal" role="dialog" aria-modal="true" aria-labelledby="move-document-title" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
-    <button type="button" className="modal-close" aria-label="Close move dialog" disabled={saving} onClick={close}><X/></button><h2 id="move-document-title">Move document</h2><p>{file.title}</p>
-    <label>Folder<select autoFocus aria-label="Destination folder" value={folder} onChange={e=>setFolder(e.target.value)}><option value="">All documents</option>{folderChoices(workspace.folders||[]).map(f=><option key={f.id} value={f.id}>{f.path}</option>)}</select></label>
-    {error&&<p role="alert" className="dialog-error">{error}</p>}<div className="dialog-actions"><button type="button" disabled={saving} onClick={close}>Cancel</button><button className="primary" disabled={saving}>{saving?'Moving…':'Move document'}</button></div>
-  </form></div>;
+export function MoveDocumentDialog({file,initial,locations,workspace,close,save}) {
+  const from=documentPlace(file.id,workspace);
+  const copy=locations.roots.some(r=>r.id===from.rootId&&r.kind==='file');
+  const choices=destinations(locations,workspace);
+  const choicesByRoot=new Map();
+  for(const choice of choices){
+    const {rootId}=choice.place;
+    if(!choicesByRoot.has(rootId))choicesByRoot.set(rootId,[]);
+    choicesByRoot.get(rootId).push(choice);
+  }
+  const key=place=>JSON.stringify([place.rootId,place.directory,place.folderId]);
+  const [selection,setSelection]=useState(key(initial||(copy?choices[0].place:from)));
+  const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  const destination=choices.find(c=>key(c.place)===selection)?.place;
+  const physical=destination&&!sameDirectory(from,destination);
+  const unchanged=!destination||selection===key(from);
+  async function submit(event){
+    event.preventDefault();
+    if(saving||unchanged)return;
+    setSaving(true);setError('');
+    try{await save(file,destination,copy);close();}
+    catch(e){setError(e.message);}finally{setSaving(false);}
+  }
+  return <div className="modal-backdrop" onClick={e=>{if(e.target===e.currentTarget&&!saving)close();}}>
+    <form className="modal location-modal" role="dialog" aria-modal="true" aria-labelledby="move-document-title" onSubmit={submit} onKeyDown={e=>{if(e.key==='Escape'&&!saving)close();}}>
+      <button type="button" className="modal-close" aria-label="Close move dialog" disabled={saving} onClick={close}><X/></button>
+      <h2 id="move-document-title">{copy?'Copy document':'Move document'}</h2>
+      <p>{pathLabel(file.id,locations.roots)}</p>
+      <label>Destination folder<select autoFocus value={selection} disabled={saving} onChange={e=>{setSelection(e.target.value);setError('');}}>
+        {[...choicesByRoot].map(([id,group])=><optgroup key={id} label={group[0].group}>{group.map(c=><option key={key(c.place)} value={key(c.place)}>{c.label}</option>)}</optgroup>)}
+      </select></label>
+      {physical&&<p className="small muted">{copy?'The linked file will stay in its original location.':'This moves the file on disk. Links using its old path may need updating.'} {destination.folderId?'Borg folders organise files in the main folder.':''}</p>}
+      {!physical&&!unchanged&&<p className="small muted">This changes where the document appears in Borg. Its file stays in the main folder.</p>}
+      {error&&<p role="alert" className="dialog-error">{error}</p>}
+      <div className="dialog-actions"><button type="button" disabled={saving} onClick={close}>Cancel</button>
+        <button className="primary" disabled={saving||unchanged}>{copy?saving?'Copying…':'Copy document':saving?'Moving…':'Move document'}</button>
+      </div>
+    </form>
+  </div>;
 }

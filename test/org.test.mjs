@@ -26,7 +26,23 @@ test('imports supplied images and reports missing ones',()=>{
 });
 test('imports custom task workflows and heading-free files',()=>{
   const {document}=parse('#+TODO: IDEA(i) ACTIVE(a) | FINISHED(f)\n* FINISHED Item');assert.equal(document.sections[0].status,'DONE');
-  const plain=parse('Just plain notes.').document;validateDocument(plain);assert.equal(plain.sections[0].title,'Notes');assert.match(JSON.stringify(plain),/Just plain notes/);
+  const plain=parse('Just plain notes.').document;
+  validateDocument(plain);
+  assert.deepEqual(plain.sections,[]);
+  assert.equal(plain.body.content[0].content[0].text,'Just plain notes.');
+});
+test('Org introductions are optional and never inherit heading metadata',()=>{
+  for(const source of ['','#+TITLE: Empty\n\n','#+TITLE: Work\n\n* First section']) {
+    assert.equal(parse(source).document.body,undefined);
+  }
+  const {document}=parse('#+TITLE:\n\nDEADLINE: <2026-12-09 Wed>\n\n#+BEGIN_SRC text\n* example\n#+END_SRC\n\n* First section');
+  validateDocument(document);
+  assert.equal(document.title,'Imported');
+  assert.equal(document.body.content[0].content[0].text,'DEADLINE: <2026-12-09 Wed>');
+  assert.equal(document.body.content[1].type,'codeBlock');
+  assert.equal(document.body.content[1].content[0].text,'* example');
+  assert.deepEqual(document.sections.map(s=>s.title),['First section']);
+  assert.equal(document.sections[0].deadline,'');
 });
 test('empty, unicode, skipped levels, invalid dates and CRLF remain valid',()=>{
   for(const text of ['', '#+TITLE: Ελληνικά\r\n*** TODO 测试\r\nDEADLINE: <2026-02-31 Tue>\r\n***** Nested'])validateDocument(parse(text).document);

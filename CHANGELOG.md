@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+- Edit existing `.org` files in place alongside `.borg` documents. Switch to **Source** for advanced Org syntax, edit tables visually and choose **Save as** to make a copy in another format. **Import** still leaves the original file untouched.
+- Connect additional folders, subfolders or individual files in the installed editions and in desktop Chrome and Edge. Choose which folders contribute to Agenda and Review. Moving a document between folders moves the file on disk.
+- Compare external edits with your draft, review up to 20 earlier versions and save a separate copy when resolving conflicts. Borg pauses saving when it detects an Emacs lock or recent auto-save. Connect the containing folder for access to these files.
+- Write directly below the document title, even without sections. Use **Σ** to insert equations and click an equation to change between inline and display maths, add a number or edit the LaTeX.
+- Try the [demo](https://borgmode.app/demo/) without signing up. Firefox can keep a local browser library. Use **Export** to back it up before clearing site data.
+
+**Before updating**, back up your files and close other editors. The library ZIP covers the primary folder. Back up linked locations and external attachments separately. Read the [guide](https://borgmode.app/docs/) for details.
+
 ## 2.2.1
 
 - Ctrl+B toggles bold on selected text in Borg Desktop, including when Emacs navigation is enabled. With Emacs navigation on and no selection, it still moves back one character.

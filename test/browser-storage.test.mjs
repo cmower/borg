@@ -100,6 +100,23 @@ test('browser and desktop share documents, images, folders, history, archive, Tr
   await api('/api/trash/'+second.trashId,'DELETE',{confirm:true});
   assert.equal((await api('/api/trash')).entries.length,0);
 });
+test('the browser prepares images above the first heading when opening a local document', async t => {
+  closeLibrary(); // Start with an empty object URL cache.
+  t.after(closeLibrary);
+  const {root, api} = await library(t), desktop = new Store(root);
+  await desktop.init();
+  const image = Buffer.from([137,80,78,71,13,10,26,10,1]);
+  const {src} = await desktop.image(image, 'image/png');
+  const doc = newDocument('Cover');
+  doc.body = {type:'doc', content:[{type:'image', attrs:{src}}]};
+  await desktop.save('cover.borg', doc, null);
+  const create = t.mock.method(URL, 'createObjectURL');
+  const loaded = await api('/api/document/cover.borg');
+  assert.equal(loaded.document.body.content[0].attrs.src, src);
+  assert.equal(create.mock.callCount(), 1);
+  const [blob] = create.mock.calls[0].arguments;
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()), image);
+});
 test('stale and simultaneous saves conflict; failed commits and permissions preserve disk contents',async t=>{
   const {root,api,faults}=await library(t);
   const created=await api('/api/documents','POST',{title:'Safe'}),file=path.join(root,created.id);

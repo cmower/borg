@@ -51,10 +51,11 @@ laptop; installing an update does not synchronize documents.
 The installers include Node.js. Builds are unsigned; workplace security policies
 may apply. Each download has a matching .sha256 checksum file.
 
-**Optional browser hosting:** Borg-browser.zip contains the static website for
-hosting over HTTPS. It opens local Borg files in desktop Chrome or Edge, without
-an installed Borg server. Read SETUP.md inside the archive. Code execution still
-requires the installed app. This release does not deploy a public website.
+**Browser edition** — [Open Borg](https://borgmode.app/) without an installation
+or account. Desktop Chrome and Edge can edit files in a folder you choose.
+Firefox saves a local library in your browser. To host the editor yourself over
+HTTPS, download Borg-browser.zip and read SETUP.md. Running code blocks requires
+an installed edition.
 
 ## Changes
 

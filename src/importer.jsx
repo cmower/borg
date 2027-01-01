@@ -61,8 +61,9 @@ export function LibraryExportDialog({ close, download, busy }) {
     catch(e) { setError(e.message || 'Could not download the library.'); }
   }
   return <TransferDialog title="Export library" action="export" busy={busy} close={close}>
+    <p className="small muted">Includes the main folder and its subfolders. Separately connected folders stay out of the ZIP.</p>
     <Choice icon={FileArchive} label="Download library ZIP" disabled={busy} onClick={()=>save(false)}>
-      Keep your .borg files, folders, pins and order.
+      Keep .borg and .org files, folders, pins and order.
     </Choice>
     <Choice icon={FileText} label="Export library as .org (ZIP)" disabled={busy} onClick={()=>save(true)}>
       Open a copy in Emacs with links between documents.

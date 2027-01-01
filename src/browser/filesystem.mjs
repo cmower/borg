@@ -1,14 +1,23 @@
 import {Buffer} from 'buffer';
 
 // A deliberately small fs/promises adapter for Borg's shared Store. All paths
-// are rooted in the explicitly selected directory; no machine paths exist here.
+// are rooted in explicitly selected handles; no machine paths exist here.
 export class BrowserFileSystem {
-  constructor(root) { this.root = root; this.constants = {COPYFILE_EXCL: 1}; }
-  parts(path) {
-    if (typeof path !== 'string' || (path !== '/library' && !path.startsWith('/library/'))) throw new Error('Path is outside the selected folder.');
-    const parts = path.slice('/library'.length).split('/').filter(Boolean);
+  constructor(root,mounts=[]) {
+    this.roots=new Map([['/library',root],...mounts]);
+    this.constants={COPYFILE_EXCL:1};
+  }
+  async parts(path) {
+    const prefix=typeof path==='string'&&path.match(/^\/(?:library|metadata|connected\/[a-f0-9]{16})(?=\/|$)/)?.[0];
+    const root=this.roots.get(prefix);
+    if (!root) throw new Error('Path is outside the selected folders.');
+    const parts = path.slice(prefix.length).split('/').filter(Boolean);
     if (parts.some(p => p === '.' || p === '..' || /[\\:\x00-\x1f]/.test(p))) throw new Error('Invalid file path.');
-    return parts;
+    if(root.kind==='file'){
+      if(path!==prefix+'/'+root.name)throw Object.assign(new Error('Only the selected file is connected.'),{code:'ENOENT'});
+      return [root];
+    }
+    return [typeof root==='function'?await root():root,...parts];
   }
   async call(fn) {
     try { return await fn(); } catch (e) {
@@ -17,15 +26,14 @@ export class BrowserFileSystem {
       throw e;
     }
   }
-  async directory(parts, create = false) {
-    let dir = this.root;
+  async directory([dir,...parts], create = false) {
     for (const part of parts) dir = await this.call(() => dir.getDirectoryHandle(part, {create}));
     return dir;
   }
-  async parent(path) { const parts = this.parts(path), name = parts.pop(); if (!name) throw new Error('Cannot modify the library root.'); return [await this.directory(parts), name]; }
+  async parent(path) { const parts = await this.parts(path), name = parts.pop(); if (!parts.length) throw new Error('Cannot modify a folder root.'); return [await this.directory(parts), name]; }
   async handle(path) {
-    const parts = this.parts(path); if (!parts.length) return this.root;
-    const [dir,name] = await this.parent(path);
+    const parts = await this.parts(path); if (parts.length===1) return parts[0];
+    const name=parts.pop(),dir=await this.directory(parts);
     try { return await this.call(() => dir.getFileHandle(name)); }
     catch(e) { if(e.name !== 'TypeMismatchError') throw e; return this.call(() => dir.getDirectoryHandle(name)); }
   }
@@ -34,14 +42,14 @@ export class BrowserFileSystem {
   async lstat(path) { const h = await this.handle(path), file = h.kind === 'file' ? await this.call(() => h.getFile()) : null; return {isSymbolicLink:()=>false,isFile:()=>h.kind==='file',isDirectory:()=>h.kind==='directory',mtimeMs:file?.lastModified||0}; }
   async stat(path) { return this.lstat(path); }
   async mkdir(path, options = {}) {
-    const parts = this.parts(path); if (!parts.length) return;
+    const parts = await this.parts(path); if (parts.length===1) return;
     if (options.recursive) { await this.directory(parts,true); return; }
     const [dir,name] = await this.parent(path);
     try { await this.handle(path); throw Object.assign(new Error('File exists.'),{code:'EEXIST'}); } catch(e) { if(e.code !== 'ENOENT') throw e; }
     await this.call(() => dir.getDirectoryHandle(name,{create:true}));
   }
   async readdir(path, options = {}) {
-    const dir = await this.directory(this.parts(path)), result=[];
+    const dir = await this.directory(await this.parts(path)), result=[];
     await this.call(async()=>{ for await (const [name,h] of dir.entries()) result.push(options.withFileTypes ? {name,isFile:()=>h.kind==='file',isDirectory:()=>h.kind==='directory',isSymbolicLink:()=>false} : name); });
     return result;
   }
@@ -51,11 +59,16 @@ export class BrowserFileSystem {
     return this.call(async()=>encoding === 'utf8' ? await file.text() : Buffer.from(await file.arrayBuffer()));
   }
   async writeFile(path, data, options = {}) {
-    const [dir,name] = await this.parent(path);
     if (options.flag === 'wx') {
       try { await this.handle(path); throw Object.assign(new Error('File exists.'),{code:'EEXIST'}); } catch(e) { if(e.code !== 'ENOENT') throw e; }
     }
-    const h = await this.call(() => dir.getFileHandle(name,{create:true}));
+    const parts=await this.parts(path);
+    let h=parts[0];
+    if(h.kind!=='file'){
+      if(parts.length===1)throw new Error('Cannot modify a folder root.');
+      const name=parts.pop(),dir=await this.directory(parts);
+      h=await this.call(()=>dir.getFileHandle(name,{create:true}));
+    }
     await this.call(async()=>{
       const writer = await h.createWritable();
       try { await writer.write(data); await writer.close(); }
@@ -77,5 +90,5 @@ export class BrowserFileSystem {
   }
 }
 let current;
-export function mountDirectory(handle) { current = handle ? new BrowserFileSystem(handle) : undefined; }
+export function mountDirectory(handle,mounts) { current = handle ? new BrowserFileSystem(handle,mounts) : undefined; }
 export default new Proxy({}, {get:(_,key)=>{if(!current)throw new Error('Choose a folder first.');const value=current[key];return typeof value==='function'?value.bind(current):value;}});

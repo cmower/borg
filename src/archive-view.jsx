@@ -24,6 +24,8 @@ export function ArchivedDocument({loaded,action,download,navigate}) {
   const refs=referenceMap(loaded.document);
   return <main className="document document-print archived-document" onClick={e=>{const anchor=e.target.closest('a');if(!anchor)return;const target=linkedTarget(anchor.getAttribute('href'));if(target){e.preventDefault();navigate(target.id,target.sectionId,target.targetId);}}}>
     <div className="archive-banner"><span><Archive size={17}/>Archived · Read-only</span><button onClick={()=>action('archive',loaded)}><ArchiveRestore size={17}/>Restore to edit</button><button onClick={()=>action('pdf',loaded)}>Export PDF</button><button onClick={()=>action('org',loaded)}>Download .org</button><button aria-label="Download archived document" onClick={download}><Download size={17}/></button></div>
-    <h1>{loaded.document.title}</h1>{loaded.document.sections.map(section=><ArchivedSection key={section.id} section={section} refs={refs}/>)}
+    <h1>{loaded.document.title}</h1>
+    {loaded.document.body&&<RichBody node={loaded.document.body} refs={refs}/>}
+    {loaded.document.sections.map(section=><ArchivedSection key={section.id} section={section} refs={refs}/>)}
   </main>;
 }

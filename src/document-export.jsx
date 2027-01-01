@@ -33,7 +33,7 @@ export function RichBody({ node, refs, documentId }) {
   if(node.type==='taskItem')return <li data-type="taskItem" data-checked={!!attrs.checked}><span className="printed-checkbox" aria-label={attrs.checked?'Checked':attrs.partial?'Partly checked':'Unchecked'}>{attrs.checked?'☑':attrs.partial?'◩':'☐'}</span><div>{children}</div></li>;
   if(node.type==='image')return <figure id={'reference-'+attrs.referenceId} className={'print-figure align-'+(attrs.align||'left')} style={{width:attrs.width||480}}><StyledImage attrs={attrs} alt={attrs.caption||attrs.alt||''}/>{attrs.caption?.trim()&&<figcaption>Figure {refs[attrs.referenceId]?.number}: {attrs.caption}</figcaption>}</figure>;
   if(node.type==='inlineEquation')return <span id={'reference-'+attrs.referenceId} className="print-inline-equation"><MathPreview latex={attrs.latex} display={false}/></span>;
-  if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/><span>({refs[attrs.referenceId]?.number})</span></div></figure>;
+  if(node.type==='equation')return <figure id={'reference-'+attrs.referenceId} className="print-equation"><div><MathPreview latex={attrs.latex}/>{attrs.numbered!==false&&<span>({refs[attrs.referenceId]?.number})</span>}</div></figure>;
   if(node.type==='table')return <figure id={'reference-'+attrs.referenceId} className="print-table"><table><tbody>{children}</tbody></table><figcaption>Table {refs[attrs.referenceId]?.number}{attrs.caption?': '+attrs.caption:''}</figcaption></figure>;
   if(node.type==='tableRow')return <tr>{children}</tr>;
   if(['tableCell','tableHeader'].includes(node.type))return React.createElement(node.type==='tableHeader'?'th':'td',{colSpan:attrs.colspan||1,rowSpan:attrs.rowspan||1,style:{backgroundColor:cellColour(attrs.backgroundColor)||undefined}},children);
@@ -64,6 +64,8 @@ export function DocumentExport({ loaded, close }) {
   return createPortal(<div className="document-export" role="dialog" aria-modal="true" aria-label="Document PDF preview">
     <header className="export-controls"><div><strong>Document PDF</strong><span>Includes every section, even when folded.</span></div><button className="primary" disabled={!ready} onClick={()=>window.print()}><Printer size={17}/>{ready?'Print / Save as PDF':'Preparing…'}</button><button aria-label="Close PDF preview" onClick={close}><X/></button></header>
     {imageError&&<p className="export-warning" role="alert">An image could not be loaded. Close the preview and check the document before printing.</p>}
-    <article ref={root} className="document-print"><h1 id="document-print-title">{loaded.document.title}</h1>{sections(loaded.document.sections)}</article>
+    <article ref={root} className="document-print"><h1 id="document-print-title">{loaded.document.title}</h1>
+      {loaded.document.body&&<RichBody node={loaded.document.body} refs={refs} documentId={loaded.id}/>}
+      {sections(loaded.document.sections)}</article>
   </div>,document.body);
 }

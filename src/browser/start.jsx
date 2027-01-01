@@ -2,7 +2,8 @@ import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {FolderOpen,ArrowRight,ShieldCheck,RotateCcw,ArrowLeft,BookOpen,Upload} from 'lucide-react';
 import {connection,browserDirectory,storageMode} from './connection.mjs';
-import {closeLibrary,openLibrary} from './api.mjs';
+import {closeLibrary,openLibrary,pickRoot} from './api.mjs';
+import {forgetLibrary} from './connections.mjs';
 import {appBase} from '../client.mjs';
 import './web.css';
 
@@ -53,7 +54,7 @@ function BrowserLibrary({App}) {
     try {
       const folder=await browserDirectory(navigator.storage,create);
       if (!folder) return;
-      await openLibrary(folder);
+      await openLibrary(folder,{mode:'browser'});
       setImporting(showImport);
       setReady(true);
     } catch {
@@ -90,7 +91,7 @@ function FolderLibrary({App}) {
   const [handle,setHandle]=useState(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(true),[error,setError]=useState('');
   async function connect(folder,remember=false) {
     setBusy(true);setError('');
-    try {await openLibrary(folder);if(remember)await connection('set',folder);setHandle(folder);setReady(true);}
+    try {await openLibrary(folder,{mode:'folder'});if(remember)await connection('set',folder);setHandle(folder);setReady(true);}
     catch(e){closeLibrary();setError(e.message);}finally{setBusy(false);}
   }
   useEffect(()=>{let alive=true;
@@ -105,17 +106,21 @@ function FolderLibrary({App}) {
     try {if(await handle.requestPermission({mode:'readwrite'})==='granted')await connect(handle);else setError('Allow folder access to open your library.');}catch(e){setError(e.message);}
   }
   async function disconnect(forget=false) {
-    if(forget){await connection('delete');setHandle(null);}
+    if(forget){
+      if(!window.confirm('Forget this folder and its linked locations? Your files stay on disk. You will lose access to drafts, history and Trash saved only in this browser for this folder.'))return;
+      await forgetLibrary(handle);
+      setHandle(null);
+    }
     closeLibrary();setReady(false);setError('');window.history.replaceState(null,'',appBase);
   }
-  if(ready)return <App disconnect={disconnect}/>;
+  if(ready)return <App disconnect={disconnect} pickRoot={pickRoot}/>;
   if(busy)return <main className="web-welcome" role="status">Opening your local library…</main>;
   return <Welcome>
-      <p>Choose your Borg folder or start with an empty one. Borg will save your notes directly in that folder.</p>
+      <p>Choose a folder with .borg or .org files, or start with an empty one. Borg saves your edits directly to those files.</p>
       {error&&<p className="web-error" role="alert">{error}</p>}
       <div className="web-connect-actions">
         {handle&&<button className="primary" onClick={reconnect}><ArrowRight size={18}/>Reconnect to {handle.name}</button>}
-        <button className={handle?'':'primary'} onClick={choose}><FolderOpen size={18}/>{handle?'Choose another folder':'Choose Borg folder'}</button>
+        <button className={handle?'':'primary'} onClick={choose}><FolderOpen size={18}/>{handle?'Choose another folder':'Choose folder'}</button>
         {handle&&<button onClick={()=>disconnect(true).catch(e=>setError(e.message))}>Forget this folder</button>}
       </div>
       <div className="web-privacy">

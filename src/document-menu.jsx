@@ -1,5 +1,6 @@
+import {isOrg} from '../lib/locations.mjs';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FileText, Pencil, Copy, Download, Trash2, RotateCcw, X, Pin, PinOff, ArrowUp, ArrowDown, FolderInput, Archive, ArchiveRestore, FolderPlus, Plus } from 'lucide-react';
+import { FileText, Pencil, Copy, Download, Trash2, RotateCcw, X, Pin, PinOff, ArrowUp, ArrowDown, FolderInput, Archive, ArchiveRestore, FolderPlus, Plus, Settings2 } from 'lucide-react';
 
 export function DocumentMenu({ menu, close, action, folderActions }) {
   const ref = useRef();
@@ -30,7 +31,18 @@ export function DocumentMenu({ menu, close, action, folderActions }) {
   }
   return <div ref={ref} className="document-menu" role="menu" aria-label={`Actions for ${menu.file.title}`} style={position} onKeyDown={key} onContextMenu={e=>e.preventDefault()}>
     <div className="menu-document-title">{menu.file.title}</div>
-    {(folderActions?[["new","New document here",Plus],["subfolder","New subfolder",FolderPlus],["edit","Rename or move folder…",Pencil],["delete","Delete folder…",Trash2]]:[["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],["up","Move up",ArrowUp],["down","Move down",ArrowDown],["folder","Move to folder…",FolderInput],["rename","Rename…",Pencil],["duplicate","Duplicate",Copy],["export","Export .borg",Download],["org","Export .org",Download],["pdf","Export PDF…",Download],["archive",menu.file.archived?"Restore from Archive":"Archive document",menu.file.archived?ArchiveRestore:Archive],["trash","Move to Trash",Trash2]].filter(([id])=>!menu.file.archived||!["pin","up","down","folder","rename"].includes(id))).map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
+    {(folderActions?[["new","New document here",Plus],["subfolder","New subfolder",FolderPlus],["edit","Rename or move folder…",Pencil],["delete","Delete folder…",Trash2]]:[
+      ["open","Open",FileText],["pin",menu.file.pinned?'Unpin':'Pin document',menu.file.pinned?PinOff:Pin],
+      ["up","Move up",ArrowUp],["down","Move down",ArrowDown],
+      ["folder",menu.single?'Copy to folder…':'Move to folder…',FolderInput],
+      ["rename","Rename…",Pencil],menu.single?["configure","Link settings…",Settings2]:["duplicate","Duplicate",Copy],
+      ["export","Export .borg",Download],["org","Export .org",Download],["pdf","Export PDF…",Download],
+      ["archive",menu.file.archived?"Restore from Archive":"Archive document",menu.file.archived?ArchiveRestore:Archive],["trash","Move to Trash",Trash2]
+    ].filter(([id])=>{
+      if((isOrg(menu.file.id)||menu.file.rootId)&&["trash","archive"].includes(id))return false;
+      if(menu.single&&!menu.file.pinned&&["up","down"].includes(id))return false;
+      return !menu.file.archived||!["pin","up","down","folder","rename"].includes(id);
+    })).map(([id,label,Icon])=><button role="menuitem" className={id==='trash'?'menu-danger':''} key={id} onClick={()=>action(id,menu.file)}><Icon size={17}/>{label}</button>)}
   </div>;
 }
 

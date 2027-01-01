@@ -24,7 +24,7 @@ const footer = `<footer><div class="wrap"><div class="byline">
   <a class="report-issue" href="${reportIssueURL}" target="_blank" rel="noopener noreferrer">Report an issue ${icon(ArrowUpRight,15)}</a>
 </nav></div></footer>`;
 const title = 'Borg — Local notes, tasks and agenda in your browser';
-const description = 'Keep notes and tasks on your computer. Import and export .org files in your browser or use Borg Desktop for Windows, macOS and Linux. Free, with no sign-up.';
+const description = 'Keep notes and tasks on your computer. Edit .org and .borg files in your browser or use Borg Desktop for Windows, macOS and Linux. Free, with no sign-up.';
 
 function page(name, content, metaDescription=description) {
   const home = name === '';
@@ -84,7 +84,7 @@ function home() {
     <p>Edit notes in your browser. Your files stay on your computer.<br> Free to use. No sign-up or installation required.</p>
     <div class="actions">${open}${demo}</div>
     <div class="options">
-      <a href="/docs/#org-files">${icon(FileText,16)}Import and export .org files</a>
+      <a href="/docs/#org-files">${icon(FileText,16)}Edit .org files directly</a>
       <a href="/download/#desktop">${icon(Monitor,16)}Borg Desktop for Windows, macOS and Linux</a>
     </div>
   </section>
@@ -92,7 +92,7 @@ function home() {
 }
 
 function guide() {
-  return page('Getting started',`<p class="lead">Borg keeps your notes and tasks together. Each document lives in a <code>.borg</code> file.</p>
+  return page('Getting started',`<p class="lead">Borg keeps your notes and tasks together. Open a folder of <code>.org</code> and <code>.borg</code> files or start with a blank library.</p>
   <div class="actions">${open}${demo}</div>
   <h2>Try a sample notebook</h2>
   <p>Open the demo, click the TODO next to “Book a table for 4,096” and switch to Review. Try editing the packing list or follow the lunch poll link to another note.</p>
@@ -102,14 +102,29 @@ function guide() {
   <p><strong>Desktop Chrome and Edge</strong> can edit files in a folder you choose. Close other copies of Borg using that folder first, then grant read and write access.</p>
   <p>After your first visit, Borg opens your workspace automatically in the same browser profile. If your browser asks for folder access again, choose <strong>Reconnect</strong>. You can always visit the <a href="/#home">homepage</a> directly.</p>
   <ol>
-  <li>Click the plus beside Documents to make a note. Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
+  <li>Click the plus beside a folder to make a note. Choose <strong>Org</strong> for plain text you can edit in Emacs, or <strong>Borg</strong> for rich text and images. You can export Borg documents as Org later.</li>
+  <li>Click below the title to start writing. You can add sections later.</li>
+  <li>Click a heading to rename it. Use the plus beside a heading to nest a section.</li>
   <li>Open the sliders beside a heading to set its status, priority and deadline. Look in Agenda to see your open tasks.</li></ol>
-  <h2 id="org-files">Import and export Org files</h2>
+  <h2>Link a folder or file</h2>
+  <p>Under <strong>Linked</strong> in the sidebar, choose <strong>Connect folder</strong> to include its subfolders or <strong>Link file</strong> for one document. Both edit the original files. Pick a location in desktop Chrome or Edge, or enter the full path in either installed edition. The demo and Firefox browser library cannot link local files or folders.</p>
+  <p>A single file link gives the website access only to that file. To insert images or access nearby files, Emacs locks and auto-saves, connect the containing folder. Choose separate locations so connections don’t overlap.</p>
+  <p>Use <strong>Folder settings</strong> to change the sidebar name, choose a default format for new documents or include tasks in Agenda and Review. Choose <strong>Reconnect</strong> to renew access. <strong>Disconnect</strong> leaves the files where they are.</p>
+  <p>Drag a document onto a folder or choose <strong>Move to folder…</strong> from its menu. Moving between locations moves the file on disk. For an individually linked file, choose <strong>Copy to folder…</strong> to keep the original. Check links after a move or copy. Paths may need updating.</p>
+  <h2>Equations</h2>
+  <p>Choose <strong>Σ</strong> and enter a LaTeX expression. Click an existing equation to switch between <strong>Inline</strong> and <strong>Display</strong>. To number a display equation, tick <strong>Number equation</strong>. Use <strong>Add link</strong> → <strong>Borg document</strong> to link to it.</p>
+  <h2 id="org-files">Edit Org files with Emacs</h2>
+  <p>Open an existing <code>.org</code> file directly from a folder to keep editing the same UTF-8 text in both apps. Switch to <strong>Source</strong> for Org syntax the visual editor can’t show. Save your work in one app before editing in the other.</p>
+  <p>You can edit Org tables in the visual editor. Borg preserves <code>#+TBLFM</code> formulas without recalculating them. After adding or removing rows or columns, check the references and recalculate in Emacs.</p>
+  <p>If the file changes outside Borg, choose <strong>Review changes</strong> to compare your draft with the file on disk. When Borg detects an Emacs lock or recent auto-save, it pauses saving. Resolve it in Emacs first, or choose <strong>Save a copy</strong> to keep your edits separately. Borg leaves Emacs locks and auto-saves untouched.</p>
+  <p><strong>History</strong> keeps up to 20 earlier versions per document, including the original Org source. Compare a previous version or an available Emacs auto-save with the saved file. Select a whole version or choose what to keep in each row. Check <strong>Preview result</strong> before confirming <strong>Restore and save</strong>.</p>
+  <h2>Import and export Org files</h2>
   <p>Choose <strong>Import</strong> in the sidebar to bring in <code>.org</code> files, Borg documents or a ZIP. Borg converts Org files to local <code>.borg</code> copies and leaves the originals untouched. For linked files and images, use <strong>Choose a folder</strong> or keep the folder structure in one ZIP.</p>
-  <p>To open a document in Emacs, choose <strong>Download .org</strong> from the menu beside its title. For the whole library, choose <strong>Export</strong> → <strong>Export library as .org (ZIP)</strong> in the sidebar. Extract the entire ZIP to keep links and images together. It includes archived documents.</p>
+  <p>To export a Borg document, choose <strong>Download .org</strong> from the menu beside its title. For the primary folder, choose <strong>Export</strong> → <strong>Export library as .org (ZIP)</strong> in the sidebar. The ZIP includes archived documents and keeps existing Org files in their original text. Extract the entire ZIP to keep links and included images together.</p>
   <p>Org exports are snapshots. They don’t sync with the originals or preserve every visual style.</p>
   <h2>Save and back up</h2>
-  <p>Wait for <strong>Saved in browser</strong> or <strong>Saved locally</strong> before closing the tab. Choose <strong>Export</strong> → <strong>Download library ZIP</strong> to keep a copy of your documents, archived notes, referenced images and workspace settings. In Firefox, back up regularly and before clearing site data. The ZIP excludes Trash and earlier revisions.</p>
+  <p>Wait for <strong>Saved in browser</strong> or <strong>Saved locally</strong> before closing the tab. Choose <strong>Export</strong> → <strong>Download library ZIP</strong> to keep a copy of the primary folder’s notes, archived documents, images used by Borg documents and workspace settings. Back up linked files, linked folders and external attachments separately. The ZIP excludes Trash and earlier revisions.</p>
+  <p>Back up before clearing site data. It can contain your entire Firefox library, unsaved drafts, remembered connections and the history for linked items or an Org-only library.</p>
   <p>Prefer an installed app? <a href="/download/">Compare editions</a>.</p>`,'Try the Borg demo, open a local folder, create tasks, import Org files and back up your library.');
 }
 
@@ -119,8 +134,9 @@ function privacy(){
   <p>Your browser saves a yes-or-no setting locally so Borg can skip the homepage on later visits. It contains no identifier or folder name and stays on this device.</p>
   <h2>When you try the demo</h2><p>The sample library is held in the tab’s memory. It never reconnects to your saved folder. Refresh to reset the demo. Files that you explicitly download remain on your device.</p>
   <h2>When you open a folder</h2>
-  <p>Borg asks for read and write access to a folder you select. Use a dedicated folder. Documents, images, settings, revision history and Trash live there. Borg does not upload them. The web editor disables outgoing API connections and cannot run code snippets.</p>
-  <p>This browser remembers a reference to the folder and may reopen it automatically if permission still applies. Choose <strong>Change / disconnect folder</strong>, then <strong>Forget this folder</strong> to remove that reference. You can also revoke access in your browser’s site settings.</p>
+  <p>Borg asks for read and write access to each folder you select. It edits the original files, including files in subfolders. The primary Borg folder usually contains settings, history and Trash. When you open an existing Org-only folder, the web editor keeps those items in private browser storage. History for connected folders and unsaved drafts can also remain in your browser profile. Borg does not upload them. The web editor disables outgoing API connections and cannot run code snippets.</p>
+  <p>This browser remembers references to the folders for each library and may reopen them automatically while access is granted. Use <strong>Disconnect</strong> in a folder’s settings to remove one connection. Choose <strong>Change / disconnect folder</strong>, then <strong>Forget this folder</strong> to remove the saved references for a library. Forgetting a folder also removes access to drafts, history and Trash stored only in this browser for that library. You can also revoke access in your browser’s site settings. These actions leave your documents on disk.</p>
+  <p>Pinning or reordering notes can save linked filenames and relative paths in the primary folder’s <code>.workspace.json</code>. Bear this in mind if you share that folder. Borg filters those entries out of the primary library ZIP.</p>
   <h2>When you use a browser library</h2>
   <p>Firefox stores your library locally in site data, including images, history and Trash. Imported files are copied into this library. Other devices, profiles and web addresses have separate storage. Clearing site data, running low on storage or closing a private window can remove your notes. Choose <strong>Export</strong> → <strong>Download library ZIP</strong> for backups. Borg never uploads your library.</p>
   <h2>What stays on disk</h2>

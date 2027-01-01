@@ -8,9 +8,8 @@ Emacs Org mode.
 Visit [borgmode.app](https://borgmode.app/) and select **Open Borg**.
 You don't need an account or an installation. Borg never uploads your files.
 
-- **Chrome or Edge on desktop** — Choose an empty folder or your existing
-  Borg folder. Grant access so Borg can read and save documents and images
-  directly in that folder.
+- **Chrome or Edge on desktop** — Choose an empty folder or a folder of
+  `.org` and `.borg` files. Grant read and write access to edit the files in place.
 - **Firefox** — Select **Open browser library** or **Import files**. Borg
   saves changes in local browser storage. Imported originals stay unchanged.
   Return to the same site in the same browser profile to reopen your library.
@@ -18,6 +17,81 @@ You don't need an account or an installation. Borg never uploads your files.
 
 You can also [try the demo](https://borgmode.app/demo/) without giving Borg
 access to a folder.
+
+## Work with Org and Borg files
+
+Open a folder to edit its files directly. **Import** makes local copies and
+converts imported Org files to Borg documents. Choose the format for a new
+document in **File format**.
+
+| Format | When to use it |
+| --- | --- |
+| Org (`.org`) | Share UTF-8 plain text with Emacs. Switch between the visual editor and **Source** to work with advanced Org syntax. |
+| Borg (`.borg`) | Use the full rich text and image tools. You can export an Org copy.[^org] |
+
+In either format, click below the title or press Enter from the title to
+write before the first section. You can also write a note with no sections.
+
+Select **Σ** to insert inline or display maths. Enter just the LaTeX expression.
+Click an existing equation to switch between **Inline** and **Display**.
+For a numbered display, tick **Number equation**. To reference it, use
+**Add link → Borg document** and choose the equation. You can also type
+`$E = mc^2$` inline or put `\[`, the expression and `\]` on separate lines.
+
+Edit Org tables in the visual editor. Borg preserves `#+TBLFM` formulas
+without recalculating them. After adding or removing rows or columns, check
+the references and recalculate in Emacs.
+
+### Link a folder or file
+
+Under **Linked** in the sidebar, choose **Connect folder** to include its
+subfolders or **Link file** to edit a single document in place. In either
+installed edition, enter the full path. On the website, select the file or
+folder in desktop Chrome or Edge. The demo and Firefox browser library
+cannot link local files or folders.
+
+Linking a single file gives the website no access to nearby images, Emacs
+locks or auto-saves. Connect the containing folder if you need those files.
+To add images to a linked Borg document, connect its containing folder.
+New images go into the connected folder’s `assets` directory.
+Choose separate locations so connections don’t overlap.
+
+Use **Folder settings** to change a sidebar name, choose a default format for
+new documents or include the folder's tasks in Agenda and Review. Each library
+remembers its connections on this device. Choose **Reconnect** if permission
+expires. **Disconnect** leaves the files where they are.
+
+If you share the primary folder, be aware that pinning or reordering notes can
+save linked filenames and relative paths in `.workspace.json`. Borg filters
+those entries out of the primary library ZIP.
+
+Drag a document onto a folder or choose **Move to folder…** from its menu.
+Moving between locations moves the file on disk. For an individually linked
+file, use **Copy to folder…** to keep the original in place. Check links
+after moving or copying a document. Paths may need updating.
+
+### Recover edits and back up your files
+
+If the file changes outside Borg, choose **Review changes** to compare the
+saved file and your draft. An Emacs lock or recent auto-save pauses saving.
+Resolve it in Emacs before replacing the file. Borg leaves the lock and the
+auto-save untouched.
+
+**History** keeps up to 20 earlier versions per document, including the
+original source text of Org files. If an external editor overwrites Borg’s
+last edit, that version is also available. History for linked items lives
+in local app data or browser site storage. Compare with a saved version or an
+available Emacs auto-save, choose the text to keep and select **Preview result**.
+Use **Save a copy** to keep both files. **Restore and save** asks for
+confirmation before replacing the original.
+
+**Export → Download library ZIP** backs up the primary folder, including native
+Org source. Back up linked folders, linked files and external attachments separately.
+The ZIP omits history and Trash. With an Org-only primary folder, Borg stores
+its history and workspace settings in local app data or browser site storage.
+Clearing site data can remove browser drafts, folder permissions and history.
+
+[^org]: Choose **Download .org** for one document or **Export → Export library as .org (ZIP)** for the primary folder. Some rich formatting may be simplified.
 
 ## Download an installed edition
 

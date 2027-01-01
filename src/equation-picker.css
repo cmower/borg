@@ -1,0 +1,25 @@
+.equation-picker {
+  position:fixed;z-index:110;width:min(360px,calc(100vw - 16px));max-height:min(300px,calc(100dvh - 16px));overflow:auto;
+  padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--page,#fff);color:var(--ink,#25384b);
+  box-shadow:0 8px 28px #29476324;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);font-size:13px;
+}
+.equation-types{display:flex;gap:4px}
+.equation-types button{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 4px;border-radius:6px;color:var(--muted)}
+.equation-types button[aria-pressed=true],.equation-types button:enabled:hover{color:var(--blue);background:var(--soft)}
+.equation-types code{font-size:14px}
+.equation-picker textarea{width:100%;resize:none;padding:9px 12px;border:1px solid var(--line);border-radius:6px;font:14px/1.5 Consolas,monospace;background:transparent;color:inherit}
+.equation-picker textarea:focus{outline:2px solid var(--soft);border-color:var(--blue)}
+.tiptap .equation-node{margin:8px 0;padding:4px 0}
+.equation-picker-preview{text-align:center;overflow:auto;max-height:84px}
+.equation-picker-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.equation-picker-actions .primary{padding:8px 16px;font-size:13px}
+.equation-number-option{display:flex;align-items:center;gap:7px;margin-right:auto;font-size:13px;cursor:pointer}
+.equation-number-option input{accent-color:var(--blue);margin:0}
+.equation-editor .equation-number-option{padding:0 18px 10px;color:#315b7e}
+.equation-editor .equation-editor-heading{container-type:inline-size;gap:8px;padding:8px 10px}
+.equation-editor .equation-types button{flex:auto;padding:5px 8px;gap:6px;white-space:nowrap;font-size:13px}
+.equation-editor .equation-types code{font:13px Consolas,monospace;background:none;padding:0;color:inherit}
+.equation-editor .equation-types button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 3px #2947631a}
+.equation-editor .equation-type-hint{display:block;color:#456782;padding:10px 18px 0;font-size:12px}
+@container (width < 390px){.equation-editor-heading small{display:none}}
+@container (width < 280px){.equation-editor-heading .equation-types code{display:none}}

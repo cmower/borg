@@ -52,6 +52,19 @@ test('cross-document moves retain rich content, completion histories and links, 
   await undoSectionMove(store,result.undoToken);
   for(const original of [source,destination,ref])assert.deepEqual((await store.read(original.id)).document,original.document);
 });
+test('links before the first heading follow moved sections and Undo', async t => {
+  const store = await fixture(t), moving = section('To move');
+  const original = doc('From', [moving]);
+  original.body = {type:'doc', content:[link(documentHref('from.borg', moving.id))]};
+  const source = await saved(store, 'from.borg', original);
+  const destination = await saved(store, 'to.borg', doc('To', []));
+  const result = await moveSection(store, request(source, destination, moving.id));
+  const {document} = await store.read(source.id);
+  assert.equal(document.sections.length, 0);
+  assert.deepEqual(document.body.content, [link(documentHref(destination.id, moving.id))]);
+  await undoSectionMove(store, result.undoToken);
+  assert.deepEqual((await store.read(source.id)).document, source.document);
+});
 test('moving unknown-date DONE tasks never invents a completion date and remaps colliding IDs',async t=>{
   const store=await fixture(t),moving=section('Copied task',{status:'DONE',body:{type:'doc',content:[{type:'equation',attrs:{latex:'x=1',referenceId:'shared-equation'}}]}});
   const source=await saved(store,'from.borg',doc('From',[moving]));

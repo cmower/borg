@@ -43,7 +43,7 @@ test('renders referenced timestamps, formulas, tables and images with their capt
   assert.equal(result, [
     '<<day>>[2026-12-07 Mon]',
     '[2026-12-07 Mon 04:20] <<power>>\\(x^2\\)',
-    '#+NAME: eq\n#+CAPTION: Energy\n\\[\nE = mc^2\n\\]',
+    '#+NAME: eq\n#+CAPTION: Energy\n\\begin{equation}\nE = mc^2\n\\end{equation}',
     '#+CAPTION: Results\n| Name | Value |\n|---+---|\n| A\\vert{}B | *1* 2 |',
     '#+NAME: plot\n#+CAPTION: Plot\n[[file:assets/plot.png]]',
   ].join('\n\n'));
@@ -63,7 +63,7 @@ test('merged cells retain column positions and math operators remain literal', (
     row(cell('A', {rowspan:2}), cell('B', {colspan:2})),
     row(cell('C'), cell('D')),
   ]};
-  const equation = {type:'equation', attrs:{latex:'x\n+ y\n- z'}};
+  const equation = {type:'equation', attrs:{latex:'x\n+ y\n- z',numbered:false}};
   assert.equal(orgBody(doc(table, equation)), '| A | B |  |\n|  | C | D |\n\n\\[\nx\n+ y\n- z\n\\]');
 });
 

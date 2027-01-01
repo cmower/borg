@@ -12,9 +12,11 @@ body,.main-shell{background:var(--page,#fff);color:var(--ink,#25384b)}
 .sidebar-brand{display:flex;align-items:center;justify-content:space-between;gap:5px;padding-bottom:15px;flex:none}
 .sidebar .sidebar-brand .brand{padding:0 0 0 5px;gap:9px;color:var(--sidebar-ink)}
 .sidebar .brand small{white-space:nowrap;letter-spacing:1.4px}
-.sidebar .github-link{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;color:color-mix(in srgb,var(--sidebar-ink) 78%,var(--sidebar))}
-.sidebar .github-link:hover,.sidebar .github-link:focus-visible{color:var(--sidebar-ink);background:var(--page)}
-.sidebar .github-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.topbar .github-link,.sidebar-foot .icon-button{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:6px;color:var(--muted)}
+.sidebar-foot .icon-button{color:color-mix(in srgb,var(--sidebar-ink) 80%,var(--sidebar))}
+.topbar .github-link:is(:hover,:focus-visible),.sidebar-foot .icon-button:is(:hover,:focus-visible),
+.document-heading-row>.document-add:is(:hover,:focus-visible),.document-options summary:is(:hover,:focus-visible){color:var(--blue);background:var(--soft)}
+.topbar .github-link:focus-visible,.sidebar-foot .icon-button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .sidebar .search{margin:0 0 18px;background:var(--page);border-color:var(--line);color:var(--muted)}
 .sidebar .file-list{flex:1 1 180px;min-height:100px;overflow:auto}
 .sidebar .pinned-files{display:flex;flex-direction:column;max-height:30vh;flex:0 1 auto;min-height:30px;margin-bottom:10px}
